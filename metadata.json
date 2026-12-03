@@ -1,0 +1,6 @@
+{
+  "name": "Better Life",
+  "description": "Personal goal roadmap with 10-day road checkpoints, daily habits, weight & calorie tracker, streaks, custom badges, and community leaderboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

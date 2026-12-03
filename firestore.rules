@@ -1,0 +1,459 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidStringArray(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 160));
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             isValidStringArray(data.hobbies, 10) &&
+             isValidStringArray(data.values, 10) &&
+             isValidStringArray(data.interests, 10) &&
+             data.mainGoal is string && data.mainGoal.size() >= 3 && data.mainGoal.size() <= 200 &&
+             (!('targetDays' in data) || (data.targetDays is int && data.targetDays >= 10 && data.targetDays <= 120)) &&
+             (!('age' in data) || (data.age is int && data.age >= 13 && data.age <= 120)) &&
+             (!('gender' in data) || data.gender in ['male', 'female', 'other']) &&
+             (!('heightCm' in data) || (data.heightCm is int && data.heightCm >= 100 && data.heightCm <= 250)) &&
+             (!('weightKg' in data) || (data.weightKg is number && data.weightKg >= 25 && data.weightKg <= 350)) &&
+             (!('startingWeightKg' in data) || (data.startingWeightKg is number && data.startingWeightKg >= 25 && data.startingWeightKg <= 350)) &&
+             (!('targetWeightKg' in data) || (data.targetWeightKg is number && data.targetWeightKg >= 25 && data.targetWeightKg <= 350)) &&
+             data.commitmentIntensity in ['steady', 'ambitious', 'monk_mode'] &&
+             data.onboardingDone is bool &&
+             (!('visionHeadline' in data) || (data.visionHeadline is string && data.visionHeadline.size() <= 160)) &&
+             (!('sixtyDayProjection' in data) || (data.sixtyDayProjection is string && data.sixtyDayProjection.size() <= 1500)) &&
+             (!('projectedOutcomes' in data) || isValidStringArray(data.projectedOutcomes, 8)) &&
+             data.currentDay is int && data.currentDay >= 1 && data.currentDay <= 120 &&
+             data.auraXp is int && data.auraXp >= 0 && data.auraXp <= 10000000 &&
+             data.auraLevel is int && data.auraLevel >= 1 && data.auraLevel <= 999 &&
+             data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 3650 &&
+             data.longestStreak is int && data.longestStreak >= 0 && data.longestStreak <= 3650 &&
+             (!('lastActiveDate' in data) || (data.lastActiveDate is string && data.lastActiveDate.size() <= 20)) &&
+             data.goalProgress is int && data.goalProgress >= 0 && data.goalProgress <= 100 &&
+             data.healthProgress is int && data.healthProgress >= 0 && data.healthProgress <= 100 &&
+             data.mindsetProgress is int && data.mindsetProgress >= 0 && data.mindsetProgress <= 100 &&
+             data.motivationProgress is int && data.motivationProgress >= 0 && data.motivationProgress <= 100 &&
+             (!('latestBadgeTitle' in data) || (data.latestBadgeTitle is string && data.latestBadgeTitle.size() <= 80)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRoadmapPhase(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.phaseNumber is int && data.phaseNumber >= 1 && data.phaseNumber <= 12 &&
+             data.dayRangeLabel is string && data.dayRangeLabel.size() >= 1 && data.dayRangeLabel.size() <= 30 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.focusArea is string && data.focusArea.size() >= 1 && data.focusArea.size() <= 200 &&
+             data.expectedAchievement is string && data.expectedAchievement.size() >= 1 && data.expectedAchievement.size() <= 500 &&
+             isValidStringArray(data.keyMilestones, 6) &&
+             data.dailyFocusTemplate is string && data.dailyFocusTemplate.size() >= 1 && data.dailyFocusTemplate.size() <= 400 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidHabitItem(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.pillar in ['main_goal', 'health', 'mindset', 'motivation'] &&
+             data.microAction is string && data.microAction.size() >= 1 && data.microAction.size() <= 240 &&
+             data.auraReward is int && data.auraReward >= 5 && data.auraReward <= 200 &&
+             data.completedDate is string && data.completedDate.size() <= 20 &&
+             data.totalCompletions is int && data.totalCompletions >= 0 && data.totalCompletions <= 100000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDailyQuest(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.dateKey is string && data.dateKey.size() >= 4 && data.dateKey.size() <= 20 &&
+             data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 120 &&
+             data.eventTitle is string && data.eventTitle.size() >= 1 && data.eventTitle.size() <= 120 &&
+             data.eventNarrative is string && data.eventNarrative.size() >= 1 && data.eventNarrative.size() <= 1200 &&
+             data.challengeTitle is string && data.challengeTitle.size() >= 1 && data.challengeTitle.size() <= 120 &&
+             data.challengePrompt is string && data.challengePrompt.size() >= 1 && data.challengePrompt.size() <= 500 &&
+             data.healthTip is string && data.healthTip.size() >= 1 && data.healthTip.size() <= 240 &&
+             data.mindsetAnchor is string && data.mindsetAnchor.size() >= 1 && data.mindsetAnchor.size() <= 240 &&
+             data.auraReward is int && data.auraReward >= 10 && data.auraReward <= 500 &&
+             data.questStatus in ['active', 'completed'] &&
+             data.reflectionNote is string && data.reflectionNote.size() <= 400 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCustomBadge(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.lore is string && data.lore.size() >= 1 && data.lore.size() <= 400 &&
+             data.rarity in ['radiant', 'solar', 'celestial', 'mythic'] &&
+             data.emblemType in ['compass', 'crown', 'phoenix', 'prism', 'lotus', 'star'] &&
+             data.triggerReason is string && data.triggerReason.size() >= 1 && data.triggerReason.size() <= 160 &&
+             data.auraBonus is int && data.auraBonus >= 10 && data.auraBonus <= 300 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.visibility == 'public' &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             data.mainGoal is string && data.mainGoal.size() >= 3 && data.mainGoal.size() <= 200 &&
+             data.auraLevel is int && data.auraLevel >= 1 && data.auraLevel <= 999 &&
+             data.auraXp is int && data.auraXp >= 0 && data.auraXp <= 10000000 &&
+             data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 3650 &&
+             data.currentDay is int && data.currentDay >= 1 && data.currentDay <= 120 &&
+             (!('targetDays' in data) || (data.targetDays is int && data.targetDays >= 10 && data.targetDays <= 120)) &&
+             (!('latestBadgeTitle' in data) || (data.latestBadgeTitle is string && data.latestBadgeTitle.size() <= 80)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLeaderboardCheer(data) {
+      return data.fromUid is string && data.fromUid.size() >= 1 && data.fromUid.size() <= 128 &&
+             data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 50 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 200 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAccountabilityPost(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.visibility == 'public' &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 50 &&
+             data.authorAuraLevel is int && data.authorAuraLevel >= 1 && data.authorAuraLevel <= 999 &&
+             data.mainGoal is string && data.mainGoal.size() >= 3 && data.mainGoal.size() <= 200 &&
+             data.message is string && data.message.size() >= 3 && data.message.size() <= 320 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650 &&
+             data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 120 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFoodLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.dateKey is string && data.dateKey.size() >= 4 && data.dateKey.size() <= 20 &&
+             data.mealType in ['breakfast', 'lunch', 'dinner', 'snack'] &&
+             data.foodDescription is string && data.foodDescription.size() >= 1 && data.foodDescription.size() <= 240 &&
+             data.mealName is string && data.mealName.size() >= 1 && data.mealName.size() <= 120 &&
+             data.calories is int && data.calories >= 0 && data.calories <= 10000 &&
+             data.proteinGrams is int && data.proteinGrams >= 0 && data.proteinGrams <= 1000 &&
+             data.carbsGrams is int && data.carbsGrams >= 0 && data.carbsGrams <= 1000 &&
+             data.fatGrams is int && data.fatGrams >= 0 && data.fatGrams <= 1000 &&
+             data.fiberGrams is int && data.fiberGrams >= 0 && data.fiberGrams <= 500 &&
+             data.nutritionTag is string && data.nutritionTag.size() <= 40 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 1. Private User Profile & Growth Subcollections
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'hobbies', 'values', 'interests',
+                         'mainGoal', 'commitmentIntensity', 'onboardingDone',
+                         'currentDay', 'auraXp', 'auraLevel', 'currentStreak', 'longestStreak',
+                         'goalProgress', 'healthProgress', 'mindsetProgress', 'motivationProgress',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'hobbies', 'values', 'interests',
+                         'mainGoal', 'targetDays', 'age', 'gender', 'heightCm',
+                         'weightKg', 'startingWeightKg', 'targetWeightKg', 'commitmentIntensity', 'onboardingDone',
+                         'visionHeadline', 'sixtyDayProjection', 'projectedOutcomes',
+                         'currentDay', 'auraXp', 'auraLevel', 'currentStreak', 'longestStreak',
+                         'lastActiveDate', 'goalProgress', 'healthProgress',
+                         'mindsetProgress', 'motivationProgress', 'latestBadgeTitle',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'hobbies', 'values', 'interests',
+                         'mainGoal', 'targetDays', 'age', 'gender', 'heightCm',
+                         'weightKg', 'startingWeightKg', 'targetWeightKg', 'commitmentIntensity', 'onboardingDone',
+                         'visionHeadline', 'sixtyDayProjection', 'projectedOutcomes',
+                         'currentDay', 'auraXp', 'auraLevel', 'currentStreak', 'longestStreak',
+                         'lastActiveDate', 'goalProgress', 'healthProgress',
+                         'mindsetProgress', 'motivationProgress', 'latestBadgeTitle', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 1a. 60-Day Roadmap Phases
+      match /roadmap_phases/{phaseId} {
+        allow get: if isOwner(userId) && isValidId(phaseId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(phaseId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'phaseNumber', 'dayRangeLabel', 'title', 'focusArea',
+                           'expectedAchievement', 'keyMilestones', 'dailyFocusTemplate',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'phaseNumber', 'dayRangeLabel', 'title', 'focusArea',
+                           'expectedAchievement', 'keyMilestones', 'dailyFocusTemplate',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidRoadmapPhase(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(phaseId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidRoadmapPhase(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'dayRangeLabel', 'title', 'focusArea', 'expectedAchievement',
+                           'keyMilestones', 'dailyFocusTemplate', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(phaseId);
+      }
+
+      // 1b. Daily Actionable Habits
+      match /habits/{habitId} {
+        allow get: if isOwner(userId) && isValidId(habitId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(habitId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'pillar', 'microAction', 'auraReward',
+                           'completedDate', 'totalCompletions', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'pillar', 'microAction', 'auraReward',
+                           'completedDate', 'totalCompletions', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidHabitItem(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(habitId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidHabitItem(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'microAction', 'completedDate', 'totalCompletions', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(habitId);
+      }
+
+      // 1c. Daily AI Quests & Event Narratives
+      match /daily_quests/{questId} {
+        allow get: if isOwner(userId) && isValidId(questId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(questId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'dateKey', 'dayNumber', 'eventTitle', 'eventNarrative',
+                           'challengeTitle', 'challengePrompt', 'healthTip', 'mindsetAnchor',
+                           'auraReward', 'questStatus', 'reflectionNote', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'dateKey', 'dayNumber', 'eventTitle', 'eventNarrative',
+                           'challengeTitle', 'challengePrompt', 'healthTip', 'mindsetAnchor',
+                           'auraReward', 'questStatus', 'reflectionNote', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidDailyQuest(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(questId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().questStatus == 'active' &&
+                         isValidDailyQuest(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'questStatus', 'reflectionNote', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(questId);
+      }
+
+      // 1d. AI-Generated Custom Badges
+      match /badges/{badgeId} {
+        allow get: if isOwner(userId) && isValidId(badgeId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(badgeId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'lore', 'rarity', 'emblemType',
+                           'triggerReason', 'auraBonus', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'lore', 'rarity', 'emblemType',
+                           'triggerReason', 'auraBonus', 'createdAt'
+                         ]) &&
+                         isValidCustomBadge(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(badgeId);
+      }
+
+      // 1e. Daily Food Logs & Auto-Detected Macros
+      match /food_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'dateKey', 'mealType', 'foodDescription',
+                           'mealName', 'calories', 'proteinGrams', 'carbsGrams',
+                           'fatGrams', 'fiberGrams', 'nutritionTag', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'dateKey', 'mealType', 'foodDescription',
+                           'mealName', 'calories', 'proteinGrams', 'carbsGrams',
+                           'fatGrams', 'fiberGrams', 'nutritionTag', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidFoodLog(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidFoodLog(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'mealType', 'foodDescription', 'mealName', 'calories',
+                           'proteinGrams', 'carbsGrams', 'fatGrams', 'fiberGrams',
+                           'nutritionTag', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+    }
+
+    // 2. Public Non-PII Aura Leaderboard Entries
+    match /leaderboard_entries/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && (isOwner(entryId) || (resource != null && existing().visibility == 'public'));
+      allow list: if isSignedIn() && existing().visibility == 'public';
+
+      allow create: if isOwner(entryId) &&
+                       isValidId(entryId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'visibility', 'displayName', 'mainGoal',
+                         'auraLevel', 'auraXp', 'currentStreak', 'currentDay',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'visibility', 'displayName', 'mainGoal',
+                         'auraLevel', 'auraXp', 'currentStreak', 'currentDay', 'targetDays',
+                         'latestBadgeTitle', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidLeaderboardEntry(incoming());
+
+      allow update: if isOwner(entryId) &&
+                       isValidId(entryId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidLeaderboardEntry(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'mainGoal', 'auraLevel', 'auraXp',
+                         'currentStreak', 'currentDay', 'targetDays', 'latestBadgeTitle', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(entryId) && isValidId(entryId);
+
+      // Accountability cheers received by entryId
+      match /cheers/{cheerId} {
+        allow get: if isSignedIn() && isValidId(cheerId) && (request.auth.uid == entryId || request.auth.uid == cheerId);
+        allow list: if isSignedIn() && request.auth.uid == entryId;
+
+        allow create: if isOwner(cheerId) &&
+                         isValidId(cheerId) &&
+                         incoming().fromUid == request.auth.uid &&
+                         incoming().keys().hasAll(['fromUid', 'fromName', 'message', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['fromUid', 'fromName', 'message', 'createdAt', 'updatedAt']) &&
+                         isValidLeaderboardCheer(incoming());
+
+        allow update: if isOwner(cheerId) &&
+                         isValidId(cheerId) &&
+                         incoming().fromUid == existing().fromUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidLeaderboardCheer(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['fromName', 'message', 'updatedAt']);
+
+        allow delete: if isOwner(cheerId) && isValidId(cheerId);
+      }
+    }
+
+    // 3. Community Accountability Check-Ins
+    match /accountability_posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && resource != null && existing().visibility == 'public';
+      allow list: if isSignedIn() && existing().visibility == 'public';
+
+      allow create: if isSignedIn() &&
+                       isValidId(postId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'visibility', 'authorName', 'authorAuraLevel',
+                         'mainGoal', 'message', 'streakDays', 'dayNumber',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'visibility', 'authorName', 'authorAuraLevel',
+                         'mainGoal', 'message', 'streakDays', 'dayNumber',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidAccountabilityPost(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(postId) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidAccountabilityPost(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'authorName', 'authorAuraLevel', 'message',
+                         'streakDays', 'dayNumber', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(postId) && existing().userId == request.auth.uid;
+    }
+  }
+}

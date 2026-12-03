@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Better Life</string>
+    <string name="tagline">One Goal. Better Habits. Better Life.</string>
+    <string name="sign_in_google">Continue with Google</string>
+    <string name="nav_dashboard">Today</string>
+    <string name="nav_roadmap">Road</string>
+    <string name="nav_wellness">Body</string>
+    <string name="nav_arena">Badges</string>
+    <string name="nav_community">Friends</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
+</resources>

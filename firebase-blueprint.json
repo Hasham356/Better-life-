@@ -1,0 +1,258 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private personal growth profile, onboarding answers, single main goal, 60-day AI projection, Aura stats, and progress bars.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "hobbies": { "type": "array", "description": "User hobbies (up to 10)." },
+        "values": { "type": "array", "description": "Core personal values (up to 10)." },
+        "interests": { "type": "array", "description": "Areas of interest (up to 10)." },
+        "mainGoal": { "type": "string", "description": "The single primary goal." },
+        "targetDays": { "type": "integer", "description": "User-selected number of days (10 to 120) for the main goal." },
+        "age": { "type": "integer", "description": "User age in years." },
+        "gender": { "type": "string", "enum": ["male", "female", "other"] },
+        "heightCm": { "type": "integer", "description": "User height in centimeters." },
+        "weightKg": { "type": "number", "description": "Current weight in kilograms." },
+        "startingWeightKg": { "type": "number", "description": "Baseline weight recorded when starting or editing goals." },
+        "targetWeightKg": { "type": "number", "description": "Target weight in kilograms." },
+        "commitmentIntensity": { "type": "string", "enum": ["steady", "ambitious", "monk_mode"] },
+        "onboardingDone": { "type": "boolean" },
+        "visionHeadline": { "type": "string" },
+        "sixtyDayProjection": { "type": "string" },
+        "projectedOutcomes": { "type": "array" },
+        "currentDay": { "type": "integer" },
+        "auraXp": { "type": "integer" },
+        "auraLevel": { "type": "integer" },
+        "currentStreak": { "type": "integer" },
+        "longestStreak": { "type": "integer" },
+        "lastActiveDate": { "type": "string" },
+        "goalProgress": { "type": "integer" },
+        "healthProgress": { "type": "integer" },
+        "mindsetProgress": { "type": "integer" },
+        "motivationProgress": { "type": "integer" },
+        "latestBadgeTitle": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId", "displayName", "hobbies", "values", "interests",
+        "mainGoal", "commitmentIntensity", "onboardingDone",
+        "currentDay", "auraXp", "auraLevel", "currentStreak", "longestStreak",
+        "goalProgress", "healthProgress", "mindsetProgress", "motivationProgress",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "RoadmapPhase": {
+      "title": "RoadmapPhase",
+      "description": "AI-generated 15-day phase of the 60-day transformation roadmap.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "phaseNumber": { "type": "integer" },
+        "dayRangeLabel": { "type": "string" },
+        "title": { "type": "string" },
+        "focusArea": { "type": "string" },
+        "expectedAchievement": { "type": "string" },
+        "keyMilestones": { "type": "array" },
+        "dailyFocusTemplate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "phaseNumber", "dayRangeLabel", "title", "focusArea",
+        "expectedAchievement", "keyMilestones", "dailyFocusTemplate",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "HabitItem": {
+      "title": "HabitItem",
+      "description": "Actionable daily habit tracker tied to Main Goal, Health, Mindset, or Motivation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "pillar": { "type": "string", "enum": ["main_goal", "health", "mindset", "motivation"] },
+        "microAction": { "type": "string" },
+        "auraReward": { "type": "integer" },
+        "completedDate": { "type": "string" },
+        "totalCompletions": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "title", "pillar", "microAction", "auraReward",
+        "completedDate", "totalCompletions", "createdAt", "updatedAt"
+      ]
+    },
+    "DailyQuest": {
+      "title": "DailyQuest",
+      "description": "Real-time AI-generated daily event narrative and unique daily challenge.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "dayNumber": { "type": "integer" },
+        "eventTitle": { "type": "string" },
+        "eventNarrative": { "type": "string" },
+        "challengeTitle": { "type": "string" },
+        "challengePrompt": { "type": "string" },
+        "healthTip": { "type": "string" },
+        "mindsetAnchor": { "type": "string" },
+        "auraReward": { "type": "integer" },
+        "questStatus": { "type": "string", "enum": ["active", "completed"] },
+        "reflectionNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "dateKey", "dayNumber", "eventTitle", "eventNarrative",
+        "challengeTitle", "challengePrompt", "healthTip", "mindsetAnchor",
+        "auraReward", "questStatus", "reflectionNote", "createdAt", "updatedAt"
+      ]
+    },
+    "CustomBadge": {
+      "title": "CustomBadge",
+      "description": "Real-time AI-generated badge unlocked by user milestones and challenges.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "lore": { "type": "string" },
+        "rarity": { "type": "string", "enum": ["radiant", "solar", "celestial", "mythic"] },
+        "emblemType": { "type": "string", "enum": ["compass", "crown", "phoenix", "prism", "lotus", "star"] },
+        "triggerReason": { "type": "string" },
+        "auraBonus": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "title", "lore", "rarity", "emblemType",
+        "triggerReason", "auraBonus", "createdAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII Aura comparison profile for community leaderboards.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "displayName": { "type": "string" },
+        "mainGoal": { "type": "string" },
+        "auraLevel": { "type": "integer" },
+        "auraXp": { "type": "integer" },
+        "currentStreak": { "type": "integer" },
+        "currentDay": { "type": "integer" },
+        "targetDays": { "type": "integer" },
+        "latestBadgeTitle": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "visibility", "displayName", "mainGoal",
+        "auraLevel", "auraXp", "currentStreak", "currentDay",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "LeaderboardCheer": {
+      "title": "LeaderboardCheer",
+      "description": "Accountability cheer sent by a community member to another user.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string" },
+        "fromName": { "type": "string" },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUid", "fromName", "message", "createdAt", "updatedAt"]
+    },
+    "AccountabilityPost": {
+      "title": "AccountabilityPost",
+      "description": "Public social accountability pledge or milestone reflection.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "authorName": { "type": "string" },
+        "authorAuraLevel": { "type": "integer" },
+        "mainGoal": { "type": "string" },
+        "message": { "type": "string" },
+        "streakDays": { "type": "integer" },
+        "dayNumber": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "visibility", "authorName", "authorAuraLevel",
+        "mainGoal", "message", "streakDays", "dayNumber",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "FoodLogEntry": {
+      "title": "FoodLogEntry",
+      "description": "User-logged meal with automatically detected calories and macronutrients.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "mealType": { "type": "string", "enum": ["breakfast", "lunch", "dinner", "snack"] },
+        "foodDescription": { "type": "string" },
+        "mealName": { "type": "string" },
+        "calories": { "type": "integer" },
+        "proteinGrams": { "type": "integer" },
+        "carbsGrams": { "type": "integer" },
+        "fatGrams": { "type": "integer" },
+        "fiberGrams": { "type": "integer" },
+        "nutritionTag": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "dateKey", "mealType", "foodDescription", "mealName",
+        "calories", "proteinGrams", "carbsGrams", "fatGrams", "fiberGrams",
+        "nutritionTag", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only personal growth profile and 60-day stats."
+    },
+    "/users/{userId}/roadmap_phases/{phaseId}": {
+      "schema": { "$ref": "#/entities/RoadmapPhase" },
+      "description": "Owner-only 4-phase 60-day AI roadmap."
+    },
+    "/users/{userId}/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/HabitItem" },
+      "description": "Owner-only daily actionable habit trackers."
+    },
+    "/users/{userId}/daily_quests/{questId}": {
+      "schema": { "$ref": "#/entities/DailyQuest" },
+      "description": "Owner-only daily AI event narrative and challenge."
+    },
+    "/users/{userId}/badges/{badgeId}": {
+      "schema": { "$ref": "#/entities/CustomBadge" },
+      "description": "Owner-only AI-generated custom unlocked badges."
+    },
+    "/users/{userId}/food_logs/{logId}": {
+      "schema": { "$ref": "#/entities/FoodLogEntry" },
+      "description": "Owner-only daily food logs with auto-detected calories and macro nutrition."
+    },
+    "/leaderboard_entries/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public non-PII Aura leaderboard entries."
+    },
+    "/leaderboard_entries/{entryId}/cheers/{cheerId}": {
+      "schema": { "$ref": "#/entities/LeaderboardCheer" },
+      "description": "Encouragement cheers sent to a leaderboard user."
+    },
+    "/accountability_posts/{postId}": {
+      "schema": { "$ref": "#/entities/AccountabilityPost" },
+      "description": "Public community accountability check-ins."
+    }
+  }
+}
