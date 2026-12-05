@@ -29,6 +29,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,16 +53,18 @@ import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.data.firebase.attemptAutoSignIn
 import com.example.data.firebase.onGoogleSignInClicked
+import com.example.data.firebase.signInWithGoogleBrowserFallback
 import com.example.ui.components.MindfulFocusHeroIllustration
 import com.example.ui.components.OrbitalAmbientBackground
+import com.example.ui.theme.BurgundyDeep
+import com.example.ui.theme.BurgundyMain
+import com.example.ui.theme.BurgundySoftWash
 import com.example.ui.theme.InkBlack
 import com.example.ui.theme.MutedInk
-import com.example.ui.theme.PastelLemon
-import com.example.ui.theme.PastelPeach
-import com.example.ui.theme.PastelSky
 import com.example.ui.theme.PureWhite
-import com.example.ui.theme.SoftCrimson
-import com.example.ui.theme.SoftCrimsonBg
+import com.example.ui.theme.SoftBorder
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 
 @Composable
 fun AuthScreen(onAuthSuccess: () -> Unit) {
@@ -71,11 +74,13 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
 
     var isLoading by remember { mutableStateOf(false) }
     var isCheckingAccounts by remember { mutableStateOf(true) }
+    var statusLabel by remember { mutableStateOf("Checking Google accounts...") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var autoSignInJob by remember { mutableStateOf<Job?>(null) }
 
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(220)
-        attemptAutoSignIn(
+        delay(220)
+        autoSignInJob = attemptAutoSignIn(
             context = context,
             credentialManager = credentialManager,
             onAuthSuccess = {
@@ -84,6 +89,13 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
             },
             onUnauthenticated = {
                 isCheckingAccounts = false
+            },
+            onAuthError = { msg ->
+                isCheckingAccounts = false
+                errorMessage = msg
+            },
+            onStatusUpdate = { status ->
+                statusLabel = status
             },
             scope = scope,
         )
@@ -132,19 +144,23 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
             ) {
                 AuthFeatureRow(
                     iconRes = R.drawable.vec_mountain,
-                    cardColor = PastelPeach,
-                    title = "3D Goal Road",
-                    subtitle = "10-day checkpoints on an interactive 3D map",
+                    cardColor = BurgundyMain,
+                    contentColor = PureWhite,
+                    title = "Milestone Journey",
+                    subtitle = "Step-by-step 10-day checkpoints toward your goal",
                 )
                 AuthFeatureRow(
                     iconRes = R.drawable.vec_sparkles,
-                    cardColor = PastelSky,
+                    cardColor = PureWhite,
+                    contentColor = InkBlack,
+                    borderColor = BurgundyMain,
                     title = "Daily Challenges & Badges",
                     subtitle = "Custom crests, live focus timer, & body targets",
                 )
                 AuthFeatureRow(
                     iconRes = R.drawable.vec_trophy,
-                    cardColor = PastelLemon,
+                    cardColor = BurgundyDeep,
+                    contentColor = PureWhite,
                     title = "Aura Leaderboard",
                     subtitle = "Daily streaks & friendly community rankings",
                 )
@@ -154,8 +170,8 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
 
             if (errorMessage != null) {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = SoftCrimsonBg),
-                    border = BorderStroke(1.dp, SoftCrimson.copy(alpha = 0.4f)),
+                    colors = CardDefaults.cardColors(containerColor = BurgundySoftWash),
+                    border = BorderStroke(1.dp, BurgundyMain.copy(alpha = 0.55f)),
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
                         .widthIn(max = 520.dp)
@@ -165,13 +181,13 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                     Text(
                         text = errorMessage.orEmpty(),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = SoftCrimson,
+                        color = BurgundyDeep,
                         modifier = Modifier.padding(14.dp),
                     )
                 }
             }
 
-            if (isCheckingAccounts && !isLoading) {
+            if ((isCheckingAccounts || isLoading)) {
                 Row(
                     modifier = Modifier.padding(bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -183,7 +199,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                         strokeWidth = 2.dp,
                     )
                     Text(
-                        text = "Checking Google accounts...",
+                        text = statusLabel,
                         style = MaterialTheme.typography.labelMedium,
                         color = MutedInk,
                     )
@@ -192,7 +208,11 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
 
             Button(
                 onClick = {
+                    autoSignInJob?.cancel()
+                    autoSignInJob = null
+                    isCheckingAccounts = false
                     errorMessage = null
+                    statusLabel = "Opening Google accounts..."
                     isLoading = true
                     onGoogleSignInClicked(
                         context = context,
@@ -206,6 +226,9 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                             errorMessage = msg
                         },
                         scope = scope,
+                        onStatusUpdate = { status ->
+                            statusLabel = status
+                        },
                         onAuthCancelled = { isLoading = false },
                     )
                 },
@@ -242,6 +265,48 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                 }
             }
 
+            Spacer(modifier = Modifier.height(10.dp))
+
+            OutlinedButton(
+                onClick = {
+                    autoSignInJob?.cancel()
+                    autoSignInJob = null
+                    isCheckingAccounts = false
+                    errorMessage = null
+                    statusLabel = "Opening Google sign-in in browser..."
+                    isLoading = true
+                    signInWithGoogleBrowserFallback(
+                        context = context,
+                        onAuthSuccess = {
+                            isLoading = false
+                            onAuthSuccess()
+                        },
+                        onAuthError = { msg ->
+                            isLoading = false
+                            errorMessage = msg
+                        },
+                        scope = scope,
+                        onAuthCancelled = {
+                            isLoading = false
+                        },
+                    )
+                },
+                enabled = !isLoading,
+                border = BorderStroke(1.2.dp, InkBlack.copy(alpha = 0.35f)),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .widthIn(max = 520.dp)
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("google_browser_sign_in_button"),
+            ) {
+                Text(
+                    text = stringResource(id = R.string.sign_in_google_browser),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = InkBlack,
+                )
+            }
+
             Spacer(modifier = Modifier.height(12.dp))
         }
     }
@@ -251,11 +316,14 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
 private fun AuthFeatureRow(
     @DrawableRes iconRes: Int,
     cardColor: Color,
+    contentColor: Color,
     title: String,
     subtitle: String,
+    borderColor: Color? = null,
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = borderColor?.let { BorderStroke(1.4.dp, it) } ?: BorderStroke(1.dp, SoftBorder.copy(alpha = 0.25f)),
         shape = RoundedCornerShape(24.dp),
     ) {
         Row(
@@ -268,13 +336,13 @@ private fun AuthFeatureRow(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = InkBlack,
+                    color = contentColor,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = InkBlack.copy(alpha = 0.72f),
+                    color = contentColor.copy(alpha = 0.78f),
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
@@ -282,7 +350,7 @@ private fun AuthFeatureRow(
                 modifier = Modifier
                     .size(42.dp)
                     .clip(CircleShape)
-                    .background(InkBlack),
+                    .background(if (cardColor == PureWhite) BurgundyMain else InkBlack),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

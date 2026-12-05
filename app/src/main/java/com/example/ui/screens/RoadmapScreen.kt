@@ -48,18 +48,14 @@ import com.example.R
 import com.example.ui.components.AnimatedStatBar
 import com.example.ui.components.Interactive3DRoadmapStage
 import com.example.ui.components.Road3DNodeState
-import com.example.ui.theme.CleanEmerald
+import com.example.ui.theme.BurgundyDeep
+import com.example.ui.theme.BurgundyMain
 import com.example.ui.theme.InkBlack
 import com.example.ui.theme.MutedInk
-import com.example.ui.theme.PastelLemon
-import com.example.ui.theme.PastelMint
-import com.example.ui.theme.PastelMist
-import com.example.ui.theme.PastelPeach
-import com.example.ui.theme.PastelSky
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.SoftBorder
 import com.example.ui.theme.SoftStone
-import com.example.ui.theme.WarmGold
+import com.example.ui.theme.SoftTrack
 import com.example.ui.viewmodel.PurposeDashboardData
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -109,7 +105,6 @@ fun RoadmapScreen(
     }
 
     val selectedNode = nodes.firstOrNull { it.phase.phaseNumber == selectedPhaseNumber } ?: nodes.firstOrNull()
-    val phasePastels = listOf(PastelSky, PastelPeach, PastelLemon, PastelMist)
 
     LazyColumn(
         modifier = Modifier
@@ -315,14 +310,19 @@ fun RoadmapScreen(
                         Surface(
                             color = when {
                                 selected -> InkBlack
-                                node.isCompleted -> PastelMint
-                                node.isCurrent -> PastelPeach
+                                node.isCompleted -> BurgundyMain
+                                node.isCurrent -> PureWhite
                                 else -> SoftStone
                             },
                             shape = RoundedCornerShape(16.dp),
                             border = BorderStroke(
-                                width = if (selected || node.isCurrent) 1.5.dp else 1.dp,
-                                color = if (selected || node.isCurrent) InkBlack else SoftBorder,
+                                width = if (selected || node.isCurrent) 1.6.dp else 1.dp,
+                                color = when {
+                                    selected -> InkBlack
+                                    node.isCompleted -> BurgundyDeep
+                                    node.isCurrent -> BurgundyMain
+                                    else -> SoftBorder
+                                },
                             ),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(16.dp))
@@ -346,8 +346,8 @@ fun RoadmapScreen(
                                     ),
                                     contentDescription = null,
                                     tint = when {
-                                        selected -> PureWhite
-                                        node.isCompleted -> CleanEmerald
+                                        selected || node.isCompleted -> PureWhite
+                                        node.isCurrent -> BurgundyMain
                                         else -> InkBlack
                                     },
                                     modifier = Modifier.size(14.dp),
@@ -357,7 +357,7 @@ fun RoadmapScreen(
                                     text = "#${node.index + 1} · D${(node.phase.phaseNumber - 1L) * 10L + 1L}",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (selected) PureWhite else InkBlack,
+                                    color = if (selected || node.isCompleted) PureWhite else InkBlack,
                                 )
                             }
                         }
@@ -377,13 +377,16 @@ fun RoadmapScreen(
                 selectedNode.isCurrent -> (profile.currentDay - startDay + 1L).coerceAtLeast(1L)
                 else -> 0L
             }
-            val bgColor = if (selectedNode.isCompleted) PastelMint else phasePastels[selectedNode.index % phasePastels.size]
+            val isHighlighted = selectedNode.isCompleted || selectedNode.isCurrent
+            val innerSurfaceColor = if (isHighlighted) PureWhite else SoftStone
 
             item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = bgColor),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (isHighlighted) BurgundyMain else PureWhite
+                    ),
                     shape = RoundedCornerShape(26.dp),
-                    border = if (selectedNode.isCurrent) BorderStroke(1.5.dp, InkBlack) else null,
+                    border = if (isHighlighted) null else BorderStroke(1.4.dp, BurgundyMain),
                     modifier = Modifier
                         .widthIn(max = 640.dp)
                         .fillMaxWidth(),
@@ -400,7 +403,7 @@ fun RoadmapScreen(
                                 modifier = Modifier
                                     .size(46.dp)
                                     .clip(CircleShape)
-                                    .background(if (selectedNode.isCompleted) CleanEmerald else InkBlack),
+                                    .background(InkBlack),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
@@ -424,7 +427,7 @@ fun RoadmapScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Surface(
-                                        color = PureWhite.copy(alpha = 0.8f),
+                                        color = innerSurfaceColor,
                                         shape = RoundedCornerShape(8.dp),
                                     ) {
                                         Text(
@@ -437,8 +440,8 @@ fun RoadmapScreen(
                                     }
                                     Surface(
                                         color = when {
-                                            selectedNode.isCompleted -> CleanEmerald
-                                            selectedNode.isCurrent -> WarmGold
+                                            selectedNode.isCompleted -> BurgundyDeep
+                                            selectedNode.isCurrent -> InkBlack
                                             else -> SoftStone
                                         },
                                         shape = RoundedCornerShape(8.dp),
@@ -451,7 +454,7 @@ fun RoadmapScreen(
                                             },
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (selectedNode.isCompleted) PureWhite else InkBlack,
+                                            color = if (isHighlighted) PureWhite else InkBlack,
                                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                                         )
                                     }
@@ -460,15 +463,15 @@ fun RoadmapScreen(
                                 Text(
                                     text = phase.title,
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = InkBlack,
+                                    color = if (isHighlighted) PureWhite else InkBlack,
                                 )
                             }
                         }
 
                         AnimatedStatBar(
                             progress = daysDone.toFloat() / checkpointTotal.toFloat(),
-                            accentColor = if (selectedNode.isCompleted) CleanEmerald else InkBlack,
-                            trackColor = PureWhite.copy(alpha = 0.68f),
+                            accentColor = if (isHighlighted) PureWhite else BurgundyMain,
+                            trackColor = if (isHighlighted) PureWhite.copy(alpha = 0.28f) else SoftTrack,
                             height = 7.dp,
                         )
 
@@ -478,7 +481,7 @@ fun RoadmapScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Surface(
-                                color = PureWhite.copy(alpha = 0.80f),
+                                color = innerSurfaceColor,
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier.weight(1f),
                             ) {
@@ -489,7 +492,7 @@ fun RoadmapScreen(
                                     Icon(
                                         painter = painterResource(id = R.drawable.vec_target),
                                         contentDescription = null,
-                                        tint = InkBlack,
+                                        tint = BurgundyMain,
                                         modifier = Modifier.size(16.dp),
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -503,7 +506,7 @@ fun RoadmapScreen(
                                 }
                             }
                             Surface(
-                                color = PureWhite.copy(alpha = 0.80f),
+                                color = innerSurfaceColor,
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier.weight(1f),
                             ) {
@@ -514,7 +517,7 @@ fun RoadmapScreen(
                                     Icon(
                                         painter = painterResource(id = R.drawable.vec_award),
                                         contentDescription = null,
-                                        tint = InkBlack,
+                                        tint = BurgundyMain,
                                         modifier = Modifier.size(16.dp),
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -541,7 +544,7 @@ fun RoadmapScreen(
                                     else -> R.drawable.vec_zap
                                 }
                                 Surface(
-                                    color = PureWhite.copy(alpha = 0.88f),
+                                    color = innerSurfaceColor,
                                     shape = RoundedCornerShape(14.dp),
                                 ) {
                                     Row(
@@ -551,7 +554,7 @@ fun RoadmapScreen(
                                         Icon(
                                             painter = painterResource(id = iconId),
                                             contentDescription = null,
-                                            tint = if (selectedNode.isCompleted) CleanEmerald else InkBlack,
+                                            tint = if (selectedNode.isCompleted) BurgundyMain else InkBlack,
                                             modifier = Modifier.size(14.dp),
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -48,6 +49,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +71,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.ai.GeneratedSixtyDayPlan
+import com.example.data.ai.PurposeAiService
 import com.example.data.model.BadgeEmblemType
 import com.example.data.model.BadgeRarity
 import com.example.data.model.CommitmentIntensity
@@ -82,18 +85,13 @@ import com.example.ui.components.BodyWellnessVectorIllustration
 import com.example.ui.components.DynamicBadgeCrest
 import com.example.ui.components.MindfulFocusHeroIllustration
 import com.example.ui.components.OrbitalAmbientBackground
+import com.example.ui.theme.BurgundyDeep
+import com.example.ui.theme.BurgundyMain
+import com.example.ui.theme.BurgundySoftWash
 import com.example.ui.theme.InkBlack
 import com.example.ui.theme.MutedInk
-import com.example.ui.theme.PastelLemon
-import com.example.ui.theme.PastelLilac
-import com.example.ui.theme.PastelMint
-import com.example.ui.theme.PastelMist
-import com.example.ui.theme.PastelPeach
-import com.example.ui.theme.PastelSky
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.SoftBorder
-import com.example.ui.theme.SoftCrimson
-import com.example.ui.theme.SoftCrimsonBg
 import com.example.ui.theme.SoftStone
 import com.example.ui.theme.SubtleInk
 import kotlin.math.roundToInt
@@ -123,6 +121,8 @@ fun OnboardingScreen(
     generationStatus: String,
     isSavingPlan: Boolean,
     actionError: String?,
+    hasPersonalKey: Boolean = false,
+    onOpenApiKeySetup: () -> Unit = {},
     onGeneratePlan: (
         displayName: String,
         hobbies: List<String>,
@@ -301,6 +301,38 @@ fun OnboardingScreen(
                                 color = InkBlack,
                             )
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            onClick = onOpenApiKeySetup,
+                            color = if (hasPersonalKey) BurgundyMain else SoftStone,
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (hasPersonalKey) BurgundyDeep else SoftBorder,
+                            ),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("onboarding_apikey_button"),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Key,
+                                    contentDescription = if (hasPersonalKey) "Personal AI Key Connected" else "Setup Free AI Key",
+                                    tint = if (hasPersonalKey) PureWhite else InkBlack,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (hasPersonalKey) "Key Active" else "AI Key",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (hasPersonalKey) PureWhite else InkBlack,
+                                )
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
@@ -321,7 +353,7 @@ fun OnboardingScreen(
                         }
                         else -> {
                             Surface(
-                                color = if (step == 1) PastelSky else PastelPeach,
+                                color = BurgundyMain,
                                 shape = RoundedCornerShape(24.dp),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
@@ -353,7 +385,7 @@ fun OnboardingScreen(
                                             "Pick ONE main goal and choose how many days you want. Every 10 days unlocks a road checkpoint."
                                         },
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = InkBlack,
+                                        color = PureWhite,
                                     )
                                 }
                             }
@@ -592,7 +624,7 @@ fun OnboardingScreen(
 
                                     // Live daily calories & estimated timeline preview card
                                     Card(
-                                        colors = CardDefaults.cardColors(containerColor = PastelMint),
+                                        colors = CardDefaults.cardColors(containerColor = BurgundyMain),
                                         shape = RoundedCornerShape(22.dp),
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
@@ -624,7 +656,7 @@ fun OnboardingScreen(
                                                 Text(
                                                     text = "$modeText • ${estimate.dailyTargetCalories} kcal/day",
                                                     style = MaterialTheme.typography.titleMedium,
-                                                    color = InkBlack,
+                                                    color = PureWhite,
                                                 )
                                                 val timelineText = if (estimate.mode == WeightGoalMode.MAINTAIN) {
                                                     "Right at your goal weight — steady maintenance calories."
@@ -634,7 +666,7 @@ fun OnboardingScreen(
                                                 Text(
                                                     text = timelineText,
                                                     style = MaterialTheme.typography.bodyMedium,
-                                                    color = InkBlack.copy(alpha = 0.78f),
+                                                    color = PureWhite.copy(alpha = 0.86f),
                                                 )
                                             }
                                         }
@@ -659,7 +691,8 @@ fun OnboardingScreen(
                                     )
 
                                     Card(
-                                        colors = CardDefaults.cardColors(containerColor = PastelSky),
+                                        colors = CardDefaults.cardColors(containerColor = PureWhite),
+                                        border = BorderStroke(1.3.dp, BurgundyMain),
                                         shape = RoundedCornerShape(24.dp),
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
@@ -678,7 +711,7 @@ fun OnboardingScreen(
                                                     color = InkBlack,
                                                 )
                                                 Surface(
-                                                    color = InkBlack,
+                                                    color = BurgundyMain,
                                                     shape = RoundedCornerShape(12.dp),
                                                 ) {
                                                     Text(
@@ -702,7 +735,7 @@ fun OnboardingScreen(
                                                         label = { Text("${days}d") },
                                                         shape = RoundedCornerShape(14.dp),
                                                         colors = FilterChipDefaults.filterChipColors(
-                                                            containerColor = PureWhite.copy(alpha = 0.78f),
+                                                            containerColor = SoftStone,
                                                             labelColor = InkBlack,
                                                             selectedContainerColor = InkBlack,
                                                             selectedLabelColor = PureWhite,
@@ -724,9 +757,9 @@ fun OnboardingScreen(
                                                 valueRange = 10f..120f,
                                                 steps = 21,
                                                 colors = SliderDefaults.colors(
-                                                    thumbColor = InkBlack,
-                                                    activeTrackColor = InkBlack,
-                                                    inactiveTrackColor = PureWhite.copy(alpha = 0.75f),
+                                                    thumbColor = BurgundyMain,
+                                                    activeTrackColor = BurgundyMain,
+                                                    inactiveTrackColor = SoftStone,
                                                 ),
                                                 modifier = Modifier.testTag("goal_days_slider"),
                                             )
@@ -737,7 +770,7 @@ fun OnboardingScreen(
                                                 Icon(
                                                     painter = painterResource(id = R.drawable.vec_map_pin),
                                                     contentDescription = null,
-                                                    tint = InkBlack,
+                                                    tint = BurgundyMain,
                                                     modifier = Modifier.size(16.dp),
                                                 )
                                                 Spacer(modifier = Modifier.width(6.dp))
@@ -756,20 +789,15 @@ fun OnboardingScreen(
                                         color = InkBlack,
                                     )
 
-                                    CommitmentIntensity.entries.forEachIndexed { idx, option ->
+                                    CommitmentIntensity.entries.forEach { option ->
                                         val isSelected = intensity == option
-                                        val cardBg = when (idx) {
-                                            0 -> PastelSky
-                                            1 -> PastelPeach
-                                            else -> PastelLemon
-                                        }
                                         Card(
                                             colors = CardDefaults.cardColors(
-                                                containerColor = if (isSelected) cardBg else SoftStone
+                                                containerColor = if (isSelected) BurgundyMain else SoftStone
                                             ),
                                             border = BorderStroke(
                                                 width = if (isSelected) 2.dp else 1.dp,
-                                                color = if (isSelected) InkBlack else SoftBorder,
+                                                color = if (isSelected) BurgundyDeep else SoftBorder,
                                             ),
                                             shape = RoundedCornerShape(22.dp),
                                             modifier = Modifier
@@ -788,19 +816,19 @@ fun OnboardingScreen(
                                                     Text(
                                                         text = option.label,
                                                         style = MaterialTheme.typography.titleMedium,
-                                                        color = InkBlack,
+                                                        color = if (isSelected) PureWhite else InkBlack,
                                                     )
                                                     Text(
                                                         text = option.subtitle,
                                                         style = MaterialTheme.typography.bodyMedium,
-                                                        color = MutedInk,
+                                                        color = if (isSelected) PureWhite.copy(alpha = 0.84f) else MutedInk,
                                                     )
                                                 }
                                                 if (isSelected) {
                                                     Icon(
                                                         imageVector = Icons.Rounded.CheckCircle,
                                                         contentDescription = "Selected",
-                                                        tint = InkBlack,
+                                                        tint = PureWhite,
                                                     )
                                                 }
                                             }
@@ -816,28 +844,58 @@ fun OnboardingScreen(
                     if (errorToShow != null) {
                         Spacer(modifier = Modifier.height(14.dp))
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = SoftCrimsonBg),
-                            border = BorderStroke(1.dp, SoftCrimson.copy(alpha = 0.45f)),
+                            colors = CardDefaults.cardColors(containerColor = BurgundySoftWash),
+                            border = BorderStroke(1.dp, BurgundyMain.copy(alpha = 0.6f)),
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("onboarding_error_banner"),
                         ) {
-                            Row(
+                            Column(
                                 modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ErrorOutline,
-                                    contentDescription = null,
-                                    tint = SoftCrimson,
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = errorToShow,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = SoftCrimson,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ErrorOutline,
+                                        contentDescription = null,
+                                        tint = BurgundyDeep,
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text = errorToShow,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = BurgundyDeep,
+                                    )
+                                }
+                                if (PurposeAiService.isAppCheckOrKeyError(errorToShow)) {
+                                    Button(
+                                        onClick = onOpenApiKeySetup,
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = InkBlack,
+                                            contentColor = PureWhite,
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                            .testTag("onboarding_error_setup_apikey_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Key,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "Setup Free AI Key (30s)",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1091,11 +1149,9 @@ private fun SixtyDayProjectionReveal(
     onBeginJourney: () -> Unit,
     onRetry: () -> Unit,
 ) {
-    val phasePastels = listOf(PastelSky, PastelMist, PastelLemon, PastelPeach)
-
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = PastelPeach),
+            colors = CardDefaults.cardColors(containerColor = BurgundyMain),
             shape = RoundedCornerShape(28.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -1123,12 +1179,12 @@ private fun SixtyDayProjectionReveal(
                         Text(
                             text = "YOUR $targetDays-DAY ROAD",
                             style = MaterialTheme.typography.labelSmall,
-                            color = InkBlack.copy(alpha = 0.7f),
+                            color = PureWhite.copy(alpha = 0.78f),
                         )
                         Text(
                             text = plan.visionHeadline,
                             style = MaterialTheme.typography.titleLarge,
-                            color = InkBlack,
+                            color = PureWhite,
                         )
                     }
                 }
@@ -1136,7 +1192,7 @@ private fun SixtyDayProjectionReveal(
                     text = mainGoal,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
-                    color = InkBlack.copy(alpha = 0.8f),
+                    color = PureWhite.copy(alpha = 0.9f),
                 )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1144,7 +1200,7 @@ private fun SixtyDayProjectionReveal(
                 ) {
                     plan.projectedOutcomes.take(4).forEach { outcome ->
                         Surface(
-                            color = PureWhite.copy(alpha = 0.84f),
+                            color = PureWhite,
                             shape = RoundedCornerShape(14.dp),
                         ) {
                             Row(
@@ -1154,7 +1210,7 @@ private fun SixtyDayProjectionReveal(
                                 Icon(
                                     painter = painterResource(id = R.drawable.vec_sparkle),
                                     contentDescription = null,
-                                    tint = InkBlack,
+                                    tint = BurgundyMain,
                                     modifier = Modifier.size(13.dp),
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -1186,9 +1242,14 @@ private fun SixtyDayProjectionReveal(
         }
 
         plan.phases.forEachIndexed { index, phase ->
+            val useBorderedWhite = index % 2 == 0
             Card(
                 colors = CardDefaults.cardColors(
-                    containerColor = phasePastels[index % phasePastels.size]
+                    containerColor = if (useBorderedWhite) PureWhite else SoftStone
+                ),
+                border = BorderStroke(
+                    width = if (useBorderedWhite) 1.2.dp else 1.dp,
+                    color = if (useBorderedWhite) BurgundyMain else SoftBorder,
                 ),
                 shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -1224,7 +1285,7 @@ private fun SixtyDayProjectionReveal(
                         Text(
                             text = phase.expectedAchievement,
                             style = MaterialTheme.typography.bodySmall,
-                            color = InkBlack.copy(alpha = 0.78f),
+                            color = MutedInk,
                         )
                     }
                 }
@@ -1232,7 +1293,7 @@ private fun SixtyDayProjectionReveal(
         }
 
         Card(
-            colors = CardDefaults.cardColors(containerColor = PastelLilac),
+            colors = CardDefaults.cardColors(containerColor = BurgundyDeep),
             shape = RoundedCornerShape(24.dp),
         ) {
             Row(
@@ -1249,17 +1310,17 @@ private fun SixtyDayProjectionReveal(
                     Text(
                         text = "STARTER BADGE READY",
                         style = MaterialTheme.typography.labelSmall,
-                        color = InkBlack.copy(alpha = 0.7f),
+                        color = PureWhite.copy(alpha = 0.78f),
                     )
                     Text(
                         text = plan.genesisBadge.title,
                         style = MaterialTheme.typography.titleMedium,
-                        color = InkBlack,
+                        color = PureWhite,
                     )
                     Text(
                         text = plan.genesisBadge.lore,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = InkBlack.copy(alpha = 0.75f),
+                        color = PureWhite.copy(alpha = 0.85f),
                     )
                 }
             }
@@ -1269,7 +1330,7 @@ private fun SixtyDayProjectionReveal(
             Text(
                 text = error,
                 style = MaterialTheme.typography.bodyMedium,
-                color = SoftCrimson,
+                color = BurgundyMain,
             )
         }
 

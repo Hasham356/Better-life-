@@ -16,8 +16,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -32,6 +36,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -62,10 +68,9 @@ import com.example.ui.components.WeeklyCalorieBarChartCard
 import com.example.ui.components.WeightClosenessCard
 import com.example.ui.components.WeightTrajectoryChart
 import com.example.ui.components.formatWeightKg
+import com.example.ui.theme.BurgundyMain
 import com.example.ui.theme.InkBlack
 import com.example.ui.theme.MutedInk
-import com.example.ui.theme.PastelMist
-import com.example.ui.theme.PastelSky
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.SoftBorder
 import com.example.ui.theme.SoftStone
@@ -82,6 +87,8 @@ fun WeightCaloriesScreen(
     isBusyAction: Boolean,
     isAnalyzingFood: Boolean,
     foodStatus: String,
+    hasPersonalKey: Boolean = false,
+    onOpenApiKeySetup: () -> Unit = {},
     onLogFood: (description: String, mealType: MealType) -> Unit,
     onDeleteFoodLog: (logId: String) -> Unit,
     onQuickLogWeight: (newWeightKg: Double) -> Unit,
@@ -165,20 +172,40 @@ fun WeightCaloriesScreen(
                         color = InkBlack,
                     )
                 }
-                OutlinedButton(
-                    onClick = { showEditDialog = true },
-                    border = BorderStroke(1.2.dp, InkBlack),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.testTag("edit_body_stats_button"),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.vec_scale),
-                        contentDescription = null,
-                        tint = InkBlack,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Edit Stats", color = InkBlack, style = MaterialTheme.typography.labelMedium)
+                    androidx.compose.material3.IconButton(
+                        onClick = onOpenApiKeySetup,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(CircleShape)
+                            .background(if (hasPersonalKey) BurgundyMain else SoftStone)
+                            .testTag("wellness_apikey_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Key,
+                            contentDescription = if (hasPersonalKey) "Personal AI Key Connected" else "Setup Free AI Key",
+                            tint = if (hasPersonalKey) PureWhite else InkBlack,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { showEditDialog = true },
+                        border = BorderStroke(1.2.dp, InkBlack),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.testTag("edit_body_stats_button"),
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.vec_scale),
+                            contentDescription = null,
+                            tint = InkBlack,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Edit Stats", color = InkBlack, style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
         }
@@ -350,7 +377,8 @@ fun WeightCaloriesScreen(
         // 8. Interactive Daily Hydration Check-In Tracker
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = PastelSky.copy(alpha = 0.72f)),
+                colors = CardDefaults.cardColors(containerColor = PureWhite),
+                border = BorderStroke(1.4.dp, BurgundyMain),
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier
                     .widthIn(max = 620.dp)
@@ -369,7 +397,7 @@ fun WeightCaloriesScreen(
                             Icon(
                                 painter = painterResource(id = R.drawable.vec_sparkles),
                                 contentDescription = null,
-                                tint = InkBlack,
+                                tint = BurgundyMain,
                                 modifier = Modifier.size(16.dp),
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -384,7 +412,7 @@ fun WeightCaloriesScreen(
                             text = "$waterGlasses / 8 glasses",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = InkBlack,
+                            color = BurgundyMain,
                         )
                     }
                     Row(
@@ -397,9 +425,9 @@ fun WeightCaloriesScreen(
                                 onClick = {
                                     waterGlasses = if (waterGlasses == cup) cup - 1 else cup
                                 },
-                                color = if (filled) InkBlack else PureWhite.copy(alpha = 0.85f),
+                                color = if (filled) BurgundyMain else SoftStone,
                                 shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, if (filled) InkBlack else SoftBorder),
+                                border = BorderStroke(1.dp, if (filled) BurgundyMain else SoftBorder),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(38.dp),
@@ -422,7 +450,8 @@ fun WeightCaloriesScreen(
         // 9. Body Profile Summary Card
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = PastelMist),
+                colors = CardDefaults.cardColors(containerColor = SoftStone),
+                border = BorderStroke(1.dp, SoftBorder),
                 shape = RoundedCornerShape(26.dp),
                 modifier = Modifier
                     .widthIn(max = 620.dp)
@@ -435,7 +464,7 @@ fun WeightCaloriesScreen(
                     Text(
                         text = "BODY PROFILE",
                         style = MaterialTheme.typography.labelSmall,
-                        color = InkBlack.copy(alpha = 0.68f),
+                        color = MutedInk,
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -452,7 +481,7 @@ fun WeightCaloriesScreen(
                     Text(
                         text = "Activity level: ${CommitmentIntensity.fromKey(profile.commitmentIntensity).label}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = InkBlack.copy(alpha = 0.8f),
+                        color = InkBlack,
                     )
                 }
             }

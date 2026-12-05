@@ -58,13 +58,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ui.components.OrbitalAmbientBackground
+import com.example.ui.theme.BurgundyBright
+import com.example.ui.theme.BurgundyMain
 import com.example.ui.theme.IconDarkSurface
 import com.example.ui.theme.InkBlack
 import com.example.ui.theme.MutedInk
-import com.example.ui.theme.PastelPeach
-import com.example.ui.theme.SkyNodeBlue
 import com.example.ui.theme.SoftBorder
-import com.example.ui.theme.WarmGold
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -167,7 +166,7 @@ fun OpeningSplashScreen(
 
                     // Expanding subtle outer halo
                     drawCircle(
-                        color = PastelPeach.copy(alpha = 0.28f * reveal),
+                        color = BurgundyMain.copy(alpha = 0.14f * reveal),
                         radius = maxR * 0.72f * ripplePulse * reveal,
                         center = center,
                     )
@@ -180,10 +179,10 @@ fun OpeningSplashScreen(
                         style = Stroke(width = 1.6.dp.toPx()),
                     )
 
-                    // Rotating WarmGold & soft intersecting ellipses
+                    // Rotating Burgundy & soft intersecting ellipses
                     rotate(orbitAngle * 0.65f, pivot = center) {
                         drawOval(
-                            color = WarmGold.copy(alpha = 0.80f * reveal),
+                            color = BurgundyMain.copy(alpha = 0.82f * reveal),
                             topLeft = Offset(
                                 center.x - maxR * 0.90f * reveal,
                                 center.y - maxR * 0.56f * reveal,
@@ -211,15 +210,15 @@ fun OpeningSplashScreen(
                         )
                     }
 
-                    // Sky blue orbital nodes
+                    // Burgundy orbital nodes
                     val ringR = maxR * 0.80f * reveal
                     drawCircle(
-                        color = SkyNodeBlue.copy(alpha = reveal),
+                        color = BurgundyBright.copy(alpha = reveal),
                         radius = 5.dp.toPx(),
                         center = Offset(center.x - ringR, center.y),
                     )
                     drawCircle(
-                        color = SkyNodeBlue.copy(alpha = reveal),
+                        color = BurgundyBright.copy(alpha = reveal),
                         radius = 5.dp.toPx(),
                         center = Offset(center.x + ringR, center.y),
                     )

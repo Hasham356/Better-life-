@@ -57,20 +57,15 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.BadgeEmblemType
 import com.example.data.model.BadgeRarity
-import com.example.ui.theme.FlameRed
+import com.example.ui.theme.BurgundyBright
+import com.example.ui.theme.BurgundyDeep
+import com.example.ui.theme.BurgundyMain
 import com.example.ui.theme.InkBlack
 import com.example.ui.theme.MutedInk
-import com.example.ui.theme.PastelLemon
-import com.example.ui.theme.PastelLilac
-import com.example.ui.theme.PastelMist
-import com.example.ui.theme.PastelPeach
-import com.example.ui.theme.PastelSky
 import com.example.ui.theme.PureWhite
-import com.example.ui.theme.SkyNodeBlue
 import com.example.ui.theme.SoftBorder
 import com.example.ui.theme.SoftStone
 import com.example.ui.theme.SoftTrack
-import com.example.ui.theme.WarmGold
 import java.util.Calendar
 import kotlin.math.PI
 import kotlin.math.cos
@@ -323,9 +318,9 @@ fun AnimatedAuraOrb(
                 style = Stroke(width = 2.dp.toPx()),
             )
 
-            // Warm gold progress arc
+            // Burgundy progress arc
             drawArc(
-                color = WarmGold,
+                color = BurgundyMain,
                 startAngle = -140f,
                 sweepAngle = 260f * animatedProgress.coerceAtLeast(0.55f),
                 useCenter = false,
@@ -334,10 +329,10 @@ fun AnimatedAuraOrb(
                 style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round),
             )
 
-            // Sweeping intersecting oval orbits like Screen 3
+            // Sweeping intersecting oval orbits
             rotate(rotation * 0.35f, pivot = center) {
                 drawOval(
-                    color = WarmGold.copy(alpha = 0.65f),
+                    color = BurgundyMain.copy(alpha = 0.65f),
                     topLeft = Offset(center.x - maxR * 0.86f, center.y - ringR * 0.65f),
                     size = Size(maxR * 1.72f, ringR * 1.3f),
                     style = Stroke(width = 1.4.dp.toPx()),
@@ -352,14 +347,14 @@ fun AnimatedAuraOrb(
                 )
             }
 
-            // Left & right sky-blue node dots
+            // Left & right burgundy node dots
             drawCircle(
-                color = SkyNodeBlue,
+                color = BurgundyBright,
                 radius = 4.5.dp.toPx(),
                 center = Offset(center.x - ringR, center.y),
             )
             drawCircle(
-                color = SkyNodeBlue,
+                color = BurgundyBright,
                 radius = 4.5.dp.toPx(),
                 center = Offset(center.x + ringR, center.y),
             )
@@ -419,30 +414,54 @@ fun AnimatedStreakFlame(
     streakDays: Long,
     modifier: Modifier = Modifier,
     size: Dp = 28.dp,
-    tint: Color = FlameRed,
+    tint: Color = BurgundyMain,
+    isIgnitedToday: Boolean = streakDays > 0L,
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "streak_flame")
     val pulse by infiniteTransition.animateFloat(
-        initialValue = 0.93f,
-        targetValue = 1.10f,
+        initialValue = 0.92f,
+        targetValue = 1.12f,
         animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = FastOutSlowInEasing),
+            animation = tween(880, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "flame_pulse",
     )
-
-    Icon(
-        painter = painterResource(id = R.drawable.vec_flame),
-        contentDescription = "Streak",
-        tint = if (streakDays > 0) tint else tint.copy(alpha = 0.45f),
-        modifier = modifier
-            .size(size)
-            .graphicsLayer {
-                scaleX = pulse
-                scaleY = pulse
-            },
+    val sway by infiniteTransition.animateFloat(
+        initialValue = -3.5f,
+        targetValue = 3.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1250, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "flame_sway",
     )
+
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (streakDays > 0L) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawCircle(
+                    color = tint.copy(alpha = if (isIgnitedToday) 0.22f else 0.12f),
+                    radius = (this.size.minDimension * 0.48f) * pulse,
+                )
+            }
+        }
+        Icon(
+            painter = painterResource(id = R.drawable.vec_flame),
+            contentDescription = "Streak",
+            tint = if (streakDays > 0) tint else tint.copy(alpha = 0.45f),
+            modifier = Modifier
+                .size(size * 0.86f)
+                .graphicsLayer {
+                    scaleX = pulse
+                    scaleY = pulse
+                    rotationZ = if (isIgnitedToday) sway else 0f
+                },
+        )
+    }
 }
 
 /**
@@ -497,7 +516,7 @@ fun BodyWellnessVectorIllustration(
             )
             rotate(orbitAngle * 0.4f, pivot = Offset(cx, cy)) {
                 drawOval(
-                    color = WarmGold.copy(alpha = 0.85f),
+                    color = BurgundyMain.copy(alpha = 0.85f),
                     topLeft = Offset(cx - ringR * 1.42f, cy - ringR * 0.72f),
                     size = Size(ringR * 2.84f, ringR * 1.44f),
                     style = Stroke(width = 1.6.dp.toPx()),
@@ -506,12 +525,12 @@ fun BodyWellnessVectorIllustration(
             drawFourPointStar(Offset(cx - w * 0.32f, cy - h * 0.28f), 5.dp.toPx(), InkBlack)
             drawFourPointStar(Offset(cx + w * 0.31f, cy + h * 0.26f), 6.dp.toPx(), InkBlack)
             drawCircle(
-                color = SkyNodeBlue,
+                color = BurgundyBright,
                 radius = 4.5.dp.toPx(),
                 center = Offset(cx + ringR * 1.28f, cy),
             )
             drawCircle(
-                color = SkyNodeBlue,
+                color = BurgundyBright,
                 radius = 4.dp.toPx(),
                 center = Offset(cx - ringR * 1.28f, cy),
             )
@@ -623,10 +642,10 @@ fun DynamicBadgeCrest(
     size: Dp = 64.dp,
 ) {
     val bgColor = when (rarity) {
-        BadgeRarity.RADIANT -> PastelSky
-        BadgeRarity.SOLAR -> PastelPeach
-        BadgeRarity.CELESTIAL -> PastelLemon
-        BadgeRarity.MYTHIC -> PastelLilac
+        BadgeRarity.RADIANT -> BurgundyMain
+        BadgeRarity.SOLAR -> BurgundyBright
+        BadgeRarity.CELESTIAL -> BurgundyDeep
+        BadgeRarity.MYTHIC -> InkBlack
     }
     val iconRes = when (emblemType) {
         BadgeEmblemType.COMPASS -> R.drawable.vec_compass
@@ -648,7 +667,7 @@ fun DynamicBadgeCrest(
         Icon(
             painter = painterResource(id = iconRes),
             contentDescription = null,
-            tint = InkBlack,
+            tint = PureWhite,
             modifier = Modifier.size(size * 0.52f),
         )
     }
@@ -692,22 +711,41 @@ fun BlackCircleActionButton(
 fun MinimalWeekStrip(
     currentDay: Long,
     modifier: Modifier = Modifier,
+    streakDays: Long = 0L,
+    isIgnitedToday: Boolean = false,
 ) {
-    val weekDays = remember(currentDay) {
+    val todayDow = remember(currentDay) {
+        (Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)
+    }
+    val weekDays = remember(currentDay, streakDays, isIgnitedToday) {
         val letters = listOf("S", "M", "T", "W", "T", "F", "S")
         val cal = Calendar.getInstance()
-        val todayDow = cal.get(Calendar.DAY_OF_WEEK) - 1 // 0..6
         cal.add(Calendar.DAY_OF_MONTH, -todayDow)
+        val priorStreakDays = if (isIgnitedToday) (streakDays - 1L).coerceAtLeast(0L) else streakDays.coerceAtLeast(0L)
         (0..6).map { index ->
             val dayNum = cal.get(Calendar.DAY_OF_MONTH)
             val isToday = index == todayDow
+            val daysBeforeToday = todayDow - index
+            val isPastStreakDay = daysBeforeToday in 1..priorStreakDays.toInt()
             cal.add(Calendar.DAY_OF_MONTH, 1)
-            Triple(letters[index], dayNum.toString(), isToday)
+            Triple(letters[index], dayNum.toString(), Pair(isToday, isPastStreakDay))
         }
     }
 
+    val infiniteTransition = rememberInfiniteTransition(label = "week_strip_pulse")
+    val sparkScale by infiniteTransition.animateFloat(
+        initialValue = 0.88f,
+        targetValue = 1.14f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(950, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "week_spark",
+    )
+
     Surface(
         color = SoftStone,
+        border = BorderStroke(1.dp, SoftBorder),
         shape = RoundedCornerShape(24.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -718,19 +756,25 @@ fun MinimalWeekStrip(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            weekDays.forEach { (letter, number, isToday) ->
+            weekDays.forEach { (letter, number, flags) ->
+                val (isToday, isPastStreakDay) = flags
                 if (isToday) {
                     Column(
                         modifier = Modifier
                             .clip(RoundedCornerShape(18.dp))
-                            .background(InkBlack)
+                            .background(if (isIgnitedToday) BurgundyMain else InkBlack)
+                            .border(
+                                1.2.dp,
+                                if (isIgnitedToday) InkBlack else BurgundyMain,
+                                RoundedCornerShape(18.dp),
+                            )
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
                             text = letter,
                             style = MaterialTheme.typography.labelSmall,
-                            color = PureWhite.copy(alpha = 0.78f),
+                            color = PureWhite.copy(alpha = 0.82f),
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -741,10 +785,17 @@ fun MinimalWeekStrip(
                         )
                         Spacer(modifier = Modifier.height(3.dp))
                         Icon(
-                            painter = painterResource(id = R.drawable.vec_sparkle),
-                            contentDescription = null,
+                            painter = painterResource(
+                                id = if (isIgnitedToday) R.drawable.vec_flame else R.drawable.vec_sparkle
+                            ),
+                            contentDescription = if (isIgnitedToday) "Ignited today" else "Today",
                             tint = PureWhite,
-                            modifier = Modifier.size(10.dp),
+                            modifier = Modifier
+                                .size(11.dp)
+                                .graphicsLayer {
+                                    scaleX = sparkScale
+                                    scaleY = sparkScale
+                                },
                         )
                     }
                 } else {
@@ -755,14 +806,21 @@ fun MinimalWeekStrip(
                         Text(
                             text = letter,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MutedInk,
+                            color = if (isPastStreakDay) BurgundyMain else MutedInk,
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = number,
                             style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = if (isPastStreakDay) FontWeight.Bold else FontWeight.Medium,
                             color = InkBlack,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(if (isPastStreakDay) 6.dp else 4.dp)
+                                .clip(CircleShape)
+                                .background(if (isPastStreakDay) BurgundyMain else SoftBorder)
                         )
                     }
                 }

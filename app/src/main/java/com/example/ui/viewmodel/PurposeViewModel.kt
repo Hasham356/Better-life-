@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ai.GeneratedSixtyDayPlan
 import com.example.data.ai.LeaderboardPulse
+import com.example.data.ai.PersonalAiKeyStore
 import com.example.data.ai.PurposeAiService
 import com.example.data.firebase.PurposeRepository
 import com.example.data.model.AccountabilityPost
@@ -48,6 +49,7 @@ data class PurposeDashboardData(
 class PurposeViewModel(
     private val repository: PurposeRepository,
     private val aiService: PurposeAiService,
+    private val personalKeyStore: PersonalAiKeyStore,
     private val currentUserId: String,
     private val initialDisplayName: String,
 ) : ViewModel() {
@@ -56,12 +58,13 @@ class PurposeViewModel(
         get() = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
     private fun sanitizeMessage(raw: String?, fallback: String): String {
-        if (raw.isNullOrBlank()) return fallback
-        val lower = raw.lowercase(Locale.US)
-        if ("gemini" in lower || "vertex" in lower || "generative" in lower || "ai " in lower || "model" in lower) {
-            return fallback
-        }
-        return raw
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isBlank()) return fallback
+        val scrubbed = trimmed
+            .replace(Regex("(?i)\\b(?:gemini|vertex(?:\\s+ai)?|generative\\s+ai|generativemodel)\\b"), "service")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        return scrubbed.ifBlank { fallback }
     }
 
     private fun <T> Flow<T>.toUiState(label: String): StateFlow<UiState<T>> =
@@ -134,10 +137,62 @@ class PurposeViewModel(
     private val _foodStatus = MutableStateFlow("")
     val foodStatus: StateFlow<String> = _foodStatus.asStateFlow()
 
+    val hasPersonalKey: StateFlow<Boolean> = personalKeyStore.hasPersonalKey
+    val maskedKeyPreview: StateFlow<String?> = personalKeyStore.maskedKeyPreview
+
+    private val _isVerifyingPersonalKey = MutableStateFlow(false)
+    val isVerifyingPersonalKey: StateFlow<Boolean> = _isVerifyingPersonalKey.asStateFlow()
+
+    private val _personalKeyError = MutableStateFlow<String?>(null)
+    val personalKeyError: StateFlow<String?> = _personalKeyError.asStateFlow()
+
     private var lastRequestedDateKey: String? = null
 
     fun clearActionError() {
         _actionError.value = null
+    }
+
+    fun clearPersonalKeyError() {
+        _personalKeyError.value = null
+    }
+
+    fun saveAndVerifyPersonalKey(rawKey: String, onSuccess: () -> Unit) {
+        if (_isVerifyingPersonalKey.value) return
+        val formatCheck = personalKeyStore.validateFormat(rawKey)
+        val cleaned = formatCheck.getOrElse { err ->
+            _personalKeyError.value = err.message ?: "Please enter a valid Google AI Studio key."
+            return
+        }
+        viewModelScope.launch {
+            _isVerifyingPersonalKey.value = true
+            _personalKeyError.value = null
+            val testResult = aiService.testPersonalApiKey(cleaned)
+            testResult.onSuccess {
+                val saveRes = personalKeyStore.saveApiKey(cleaned)
+                saveRes.onSuccess {
+                    if (_planPreviewState.value is UiState.Error) {
+                        _planPreviewState.value = null
+                    }
+                    if (_dailyQuestGenState.value is UiState.Error) {
+                        _dailyQuestGenState.value = null
+                    }
+                    _actionError.value = null
+                    _isVerifyingPersonalKey.value = false
+                    onSuccess()
+                }.onFailure { err ->
+                    _personalKeyError.value = err.message ?: "Could not save key on device."
+                    _isVerifyingPersonalKey.value = false
+                }
+            }.onFailure { err ->
+                _personalKeyError.value = err.message ?: "Key verification failed."
+                _isVerifyingPersonalKey.value = false
+            }
+        }
+    }
+
+    fun removePersonalKey() {
+        personalKeyStore.clearApiKey()
+        _personalKeyError.value = null
     }
 
     fun dismissUnlockedBadge() {

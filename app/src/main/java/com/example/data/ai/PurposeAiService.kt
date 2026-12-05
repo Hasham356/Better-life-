@@ -14,16 +14,33 @@ import com.example.data.model.RoadmapPhase
 import com.example.data.model.UserProfile
 import com.example.data.model.WeightGoalMode
 import com.example.data.model.calculateWellnessEstimate
+import com.example.data.firebase.AppCheckDiagnostics
+import com.example.data.firebase.probeAppCheckDiagnostic
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.QuotaExceededException
+import com.google.firebase.ai.type.RequestTimeoutException
+import com.google.firebase.ai.type.ResponseStoppedException
 import com.google.firebase.ai.type.Schema
+import com.google.firebase.ai.type.ServerException
+import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
+import java.net.URL
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.min
 
@@ -53,17 +70,61 @@ data class FoodAnalysisResult(
     val nutritionTag: String,
 )
 
-class PurposeAiService {
+class PurposeAiService(
+    private val personalKeyStore: PersonalAiKeyStore? = null,
+) {
 
     private val modelCache = ConcurrentHashMap<String, GenerativeModel>()
 
-    private val modelCascade = listOf(
-        "gemini-3.8-flash",
-        "gemini-3.5-flash-lite",
-        "gemini-4-hydrogen",
-        "gemini-4-carbon",
-        "gemini-4-neon",
-    )
+    suspend fun testPersonalApiKey(rawKey: String): Result<Unit> {
+        val cleaned = rawKey.trim().replace(Regex("\\s+"), "")
+        if (cleaned.isBlank()) {
+            return Result.failure(IllegalArgumentException("Please paste your API key first."))
+        }
+        if (!cleaned.startsWith("AIza") || cleaned.length < 25) {
+            return Result.failure(
+                IllegalArgumentException(
+                    "That doesn't look like a Google AI key yet — make sure it starts with \"AIza\"."
+                )
+            )
+        }
+        return withContext(Dispatchers.IO) {
+            var connection: HttpURLConnection? = null
+            try {
+                val url = URL("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1")
+                connection = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 12_000
+                    readTimeout = 12_000
+                    setRequestProperty("x-goog-api-key", cleaned)
+                }
+                val code = connection.responseCode
+                if (code in 200..299) {
+                    Result.success(Unit)
+                } else {
+                    val errBody = runCatching {
+                        connection.errorStream?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull().orEmpty()
+                    val apiMsg = extractRestErrorMessage(errBody)
+                    val friendly = when (code) {
+                        400, 401, 403 -> "Key rejected by Google AI ($apiMsg). Double-check that you copied the full key."
+                        else -> "Verification returned HTTP $code ($apiMsg). Please try again."
+                    }
+                    Result.failure(IllegalStateException(friendly))
+                }
+            } catch (e: IOException) {
+                Result.failure(
+                    IllegalStateException("Check your internet connection and tap Save & Activate again.")
+                )
+            } catch (e: Exception) {
+                Result.failure(
+                    IllegalStateException(scrubInternalBranding(e.message ?: "Could not verify key."))
+                )
+            } finally {
+                connection?.disconnect()
+            }
+        }
+    }
 
     private val planSchema: Schema by lazy {
         val phaseSchema = Schema.obj(
@@ -173,8 +234,10 @@ class PurposeAiService {
 
     private fun getOrCreateModel(
         modelName: String,
+        level: ThinkingLevel,
         taskKey: String,
         schema: Schema,
+        maxTokens: Int,
     ): GenerativeModel {
         val cacheKey = "$taskKey::$modelName"
         return modelCache.getOrPut(cacheKey) {
@@ -183,8 +246,407 @@ class PurposeAiService {
                 generationConfig = generationConfig {
                     responseMimeType = "application/json"
                     responseSchema = schema
+                    maxOutputTokens = maxTokens
+                    thinkingConfig = thinkingConfig {
+                        thinkingLevel = level
+                    }
                 }
             )
+        }
+    }
+
+    private fun isTransientAiFailure(error: Exception): Boolean {
+        if (error is RequestTimeoutException || error is QuotaExceededException) {
+            return true
+        }
+        if (error is ServerException) {
+            val message = error.message.orEmpty().lowercase(Locale.US)
+            if ("app check" in message || "appcheck" in message || "recaptcha" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
+                return false
+            }
+            return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
+                TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in message }
+        }
+        return false
+    }
+
+    private fun scrubInternalBranding(raw: String): String =
+        raw.replace(Regex("(?i)\\b(?:gemini|vertex(?:\\s+ai)?|generative\\s+ai|generativemodel)\\b"), "service")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
+    private suspend fun buildDiagnosticException(
+        taskKey: String,
+        error: Throwable,
+    ): IllegalStateException {
+        val raw = (error.message ?: error.localizedMessage ?: error.javaClass.simpleName).trim()
+        val lower = raw.lowercase(Locale.US)
+        val isAppCheckSuspect = "403" in lower ||
+            "app check" in lower ||
+            "appcheck" in lower ||
+            "attestation" in lower ||
+            "recaptcha" in lower ||
+            "permission" in lower ||
+            "forbidden" in lower ||
+            "unauthenticated" in lower ||
+            AppCheckDiagnostics.initError != null ||
+            !AppCheckDiagnostics.isProviderInstalled
+
+        val appCheckProbe = if (isAppCheckSuspect) probeAppCheckDiagnostic() else null
+        val cleanedRaw = scrubInternalBranding(raw)
+
+        val userMessage = when {
+            appCheckProbe != null || "app check" in lower || "appcheck" in lower || "attestation" in lower || "recaptcha" in lower || "403" in lower -> {
+                val detail = appCheckProbe ?: cleanedRaw.ifBlank { "HTTP 403 attestation failure" }
+                "App verification failed (${AppCheckDiagnostics.mode}): $detail. Verify reCAPTCHA Enterprise in Firebase Console -> App Check for this app."
+            }
+            error is TimeoutCancellationException || error is RequestTimeoutException -> {
+                "Request timed out after primary and backup attempts. Check your internet connection and tap to retry."
+            }
+            error is ResponseStoppedException -> {
+                "Response was cut short before finishing ($cleanedRaw). Please try again."
+            }
+            error is IOException || "unable to resolve host" in lower || "failed to connect" in lower || "network" in lower -> {
+                "Network error: ${cleanedRaw.ifBlank { "Unable to reach servers" }}. Check your internet connection and try again."
+            }
+            NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(lower) -> {
+                "Request rejected by server: $cleanedRaw"
+            }
+            isTransientAiFailure(error as? Exception ?: Exception(raw)) -> {
+                "Service temporarily busy ($cleanedRaw). Please try again in a moment."
+            }
+            cleanedRaw.isNotBlank() -> {
+                "Could not complete $taskKey: $cleanedRaw"
+            }
+            else -> {
+                "Could not complete $taskKey (${error.javaClass.simpleName}). Please try again."
+            }
+        }
+        return IllegalStateException(userMessage, error)
+    }
+
+    private fun restSchemaForTask(taskKey: String): JSONObject = when (taskKey) {
+        "plan" -> jsonObjectOf(
+            "type" to "OBJECT",
+            "properties" to jsonObjectOf(
+                "visionHeadline" to restStringSchema("Punchy 3-5 word goal headline"),
+                "sixtyDayProjection" to restStringSchema("1 short sentence (max 15 words) of what they will achieve"),
+                "projectedOutcomes" to jsonObjectOf(
+                    "type" to "ARRAY",
+                    "description" to "4 crisp outcome chips, 3-6 words each",
+                    "items" to restStringSchema(),
+                ),
+                "phases" to jsonObjectOf(
+                    "type" to "ARRAY",
+                    "description" to "Ordered 10-day road checkpoints covering Days 1-10, Days 11-20, up to full goal duration",
+                    "items" to jsonObjectOf(
+                        "type" to "OBJECT",
+                        "properties" to jsonObjectOf(
+                            "phaseNumber" to restIntSchema("Checkpoint number starting at 1"),
+                            "dayRangeLabel" to restStringSchema("10-day range e.g. Days 1-10"),
+                            "title" to restStringSchema("Short 2-4 word checkpoint title"),
+                            "focusArea" to restStringSchema("2-5 word core focus"),
+                            "expectedAchievement" to restStringSchema("Short 4-8 word outcome"),
+                            "keyMilestones" to jsonObjectOf(
+                                "type" to "ARRAY",
+                                "description" to "3 crisp milestones, 4-7 words each",
+                                "items" to restStringSchema(),
+                            ),
+                            "dailyFocusTemplate" to restStringSchema("Short 4-7 word daily cue"),
+                        ),
+                        "required" to jsonArrayOf(
+                            "phaseNumber",
+                            "dayRangeLabel",
+                            "title",
+                            "focusArea",
+                            "expectedAchievement",
+                            "keyMilestones",
+                            "dailyFocusTemplate",
+                        ),
+                    ),
+                ),
+                "habits" to jsonObjectOf(
+                    "type" to "ARRAY",
+                    "description" to "Exactly 4 simple daily habits: one each for main_goal, health, mindset, motivation",
+                    "items" to jsonObjectOf(
+                        "type" to "OBJECT",
+                        "properties" to jsonObjectOf(
+                            "title" to restStringSchema("2-4 word actionable habit title"),
+                            "pillar" to restEnumSchema(
+                                listOf("main_goal", "health", "mindset", "motivation"),
+                                "Growth pillar",
+                            ),
+                            "microAction" to restStringSchema("Short 5-10 word micro-action"),
+                            "auraReward" to restIntSchema("Aura XP reward between 20 and 50"),
+                        ),
+                        "required" to jsonArrayOf("title", "pillar", "microAction", "auraReward"),
+                    ),
+                ),
+                "genesisBadge" to jsonObjectOf(
+                    "type" to "OBJECT",
+                    "properties" to jsonObjectOf(
+                        "title" to restStringSchema("2-4 word uplifting badge title"),
+                        "lore" to restStringSchema("1 short encouraging sentence under 14 words"),
+                        "rarity" to restEnumSchema(listOf("radiant", "solar", "celestial", "mythic")),
+                        "emblemType" to restEnumSchema(listOf("compass", "crown", "phoenix", "prism", "lotus", "star")),
+                        "auraBonus" to restIntSchema("Bonus points between 40 and 100"),
+                    ),
+                    "required" to jsonArrayOf("title", "lore", "rarity", "emblemType", "auraBonus"),
+                ),
+            ),
+            "required" to jsonArrayOf(
+                "visionHeadline",
+                "sixtyDayProjection",
+                "projectedOutcomes",
+                "phases",
+                "habits",
+                "genesisBadge",
+            ),
+        )
+        "quest" -> jsonObjectOf(
+            "type" to "OBJECT",
+            "properties" to jsonObjectOf(
+                "eventTitle" to restStringSchema("Punchy 3-5 word title for today's boost"),
+                "eventNarrative" to restStringSchema("1 short motivating sentence (max 16 words) tying their goal and hobby together"),
+                "challengeTitle" to restStringSchema("Short 3-5 word challenge title"),
+                "challengePrompt" to restStringSchema("Clear 1-sentence action step (max 16 words) for today"),
+                "healthTip" to restStringSchema("Crisp 4-8 word health tip"),
+                "mindsetAnchor" to restStringSchema("Crisp 4-8 word calm mindset cue"),
+                "auraReward" to restIntSchema("Aura points reward between 90 and 180"),
+            ),
+            "required" to jsonArrayOf(
+                "eventTitle",
+                "eventNarrative",
+                "challengeTitle",
+                "challengePrompt",
+                "healthTip",
+                "mindsetAnchor",
+                "auraReward",
+            ),
+        )
+        "badge" -> jsonObjectOf(
+            "type" to "OBJECT",
+            "properties" to jsonObjectOf(
+                "title" to restStringSchema("Short 2-4 word badge title"),
+                "lore" to restStringSchema("1 short celebratory sentence under 14 words"),
+                "rarity" to restEnumSchema(listOf("radiant", "solar", "celestial", "mythic")),
+                "emblemType" to restEnumSchema(listOf("compass", "crown", "phoenix", "prism", "lotus", "star")),
+                "auraBonus" to restIntSchema("Bonus Aura points between 40 and 150"),
+            ),
+            "required" to jsonArrayOf("title", "lore", "rarity", "emblemType", "auraBonus"),
+        )
+        "pulse" -> jsonObjectOf(
+            "type" to "OBJECT",
+            "properties" to jsonObjectOf(
+                "headline" to restStringSchema("Short 3-5 word leaderboard headline"),
+                "competitiveNarrative" to restStringSchema("1 short motivating sentence (max 15 words) about rank and streak"),
+                "accountabilityPrompt" to restStringSchema("Short 1-line check-in note under 12 words"),
+            ),
+            "required" to jsonArrayOf("headline", "competitiveNarrative", "accountabilityPrompt"),
+        )
+        else -> jsonObjectOf(
+            "type" to "OBJECT",
+            "properties" to jsonObjectOf(
+                "mealName" to restStringSchema("Short clean dish name, 2-5 words"),
+                "calories" to restIntSchema("Realistic estimated total calories (kcal) between 10 and 4500"),
+                "proteinGrams" to restIntSchema("Estimated protein in grams (0-400)"),
+                "carbsGrams" to restIntSchema("Estimated carbohydrates in grams (0-600)"),
+                "fatGrams" to restIntSchema("Estimated fat in grams (0-300)"),
+                "fiberGrams" to restIntSchema("Estimated dietary fiber in grams (0-120)"),
+                "nutritionTag" to restStringSchema("Short 2-word nutrition highlight e.g. High Protein, Light Meal"),
+            ),
+            "required" to jsonArrayOf(
+                "mealName",
+                "calories",
+                "proteinGrams",
+                "carbsGrams",
+                "fatGrams",
+                "fiberGrams",
+                "nutritionTag",
+            ),
+        )
+    }
+
+    private fun extractRestErrorMessage(errorBody: String): String {
+        if (errorBody.isBlank()) return "Unknown server error"
+        return runCatching {
+            val errObj = JSONObject(errorBody).optJSONObject("error")
+            val msg = errObj?.optString("message").orEmpty().trim()
+            scrubInternalBranding(msg).ifBlank { "Server error" }
+        }.getOrElse {
+            scrubInternalBranding(errorBody.take(180))
+        }
+    }
+
+    private class RestApiException(
+        val statusCode: Int,
+        message: String,
+    ) : Exception(message)
+
+    private suspend fun <T> callRestGenerateContent(
+        apiKey: String,
+        modelName: String,
+        taskKey: String,
+        prompt: String,
+        maxTokens: Int,
+        timeoutMs: Long,
+        parser: (JSONObject) -> T,
+    ): T = withTimeout(timeoutMs) {
+        withContext(Dispatchers.IO) {
+            var connection: HttpURLConnection? = null
+            try {
+                val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent")
+                connection = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 15_000
+                    readTimeout = timeoutMs.toInt()
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    setRequestProperty("x-goog-api-key", apiKey)
+                }
+
+                val requestPayload = jsonObjectOf(
+                    "contents" to JSONArray().put(
+                        jsonObjectOf(
+                            "role" to "user",
+                            "parts" to JSONArray().put(jsonObjectOf("text" to prompt)),
+                        )
+                    ),
+                    "generationConfig" to jsonObjectOf(
+                        "responseMimeType" to "application/json",
+                        "responseSchema" to restSchemaForTask(taskKey),
+                        "maxOutputTokens" to maxTokens,
+                    ),
+                )
+
+                connection.outputStream.bufferedWriter(Charsets.UTF_8).use { writer ->
+                    writer.write(requestPayload.toString())
+                }
+
+                val statusCode = connection.responseCode
+                if (statusCode in 200..299) {
+                    val rawBody = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    val root = JSONObject(rawBody)
+                    val candidates = root.optJSONArray("candidates")
+                        ?: throw IllegalStateException("Server returned no candidates.")
+                    val firstCandidate = candidates.optJSONObject(0)
+                        ?: throw IllegalStateException("Server returned an empty response.")
+                    val parts = firstCandidate.optJSONObject("content")?.optJSONArray("parts")
+                    val textBuilder = StringBuilder()
+                    if (parts != null) {
+                        for (i in 0 until parts.length()) {
+                            textBuilder.append(parts.optJSONObject(i)?.optString("text").orEmpty())
+                        }
+                    }
+                    val cleanedJson = textBuilder.toString()
+                        .trim()
+                        .removePrefix("```json")
+                        .removePrefix("```")
+                        .removeSuffix("```")
+                        .trim()
+                    if (cleanedJson.isBlank()) {
+                        throw IllegalStateException("Server returned an empty JSON response.")
+                    }
+                    parser(JSONObject(cleanedJson))
+                } else {
+                    val errorBody = runCatching {
+                        connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    }.getOrNull().orEmpty()
+                    val apiMsg = extractRestErrorMessage(errorBody)
+                    throw RestApiException(statusCode, apiMsg)
+                }
+            } finally {
+                connection?.disconnect()
+            }
+        }
+    }
+
+    private suspend fun <T> executeViaPersonalApiKey(
+        apiKey: String,
+        taskKey: String,
+        prompt: String,
+        maxTokens: Int,
+        initialStatus: String,
+        onStatusUpdate: (String) -> Unit,
+        parser: (JSONObject) -> T,
+    ): T {
+        fun isTransientRest(error: Exception): Boolean = when (error) {
+            is SocketTimeoutException, is TimeoutCancellationException -> true
+            is RestApiException -> error.statusCode == 429 || error.statusCode in 500..599
+            else -> false
+        }
+
+        fun formatRestFailure(error: Throwable): IllegalStateException {
+            return when (error) {
+                is RestApiException -> {
+                    when (error.statusCode) {
+                        400, 401, 403 -> IllegalStateException(
+                            "Your personal API key was rejected (${error.message}). Open Setup Free AI Key to check or replace it.",
+                            error,
+                        )
+                        429 -> IllegalStateException(
+                            "Your personal API key reached its temporary rate limit (${error.message}). Wait a few seconds and tap retry.",
+                            error,
+                        )
+                        else -> IllegalStateException(
+                            "Server returned HTTP ${error.statusCode}: ${error.message}",
+                            error,
+                        )
+                    }
+                }
+                is TimeoutCancellationException, is SocketTimeoutException -> IllegalStateException(
+                    "Request timed out using your personal key. Check your internet connection and tap to retry.",
+                    error,
+                )
+                is IOException -> IllegalStateException(
+                    "Network error: unable to reach Google AI servers. Check your internet connection.",
+                    error,
+                )
+                else -> IllegalStateException(
+                    "Could not complete $taskKey: ${scrubInternalBranding(error.message ?: error.javaClass.simpleName)}",
+                    error,
+                )
+            }
+        }
+
+        try {
+            onStatusUpdate(initialStatus)
+            return callRestGenerateContent(
+                apiKey = apiKey,
+                modelName = REST_PRIMARY_MODEL,
+                taskKey = taskKey,
+                prompt = prompt,
+                maxTokens = maxTokens,
+                timeoutMs = PRIMARY_TIMEOUT_MS,
+                parser = parser,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            if (!isTransientRest(e)) {
+                Log.e(TAG, "[$taskKey] Personal API key primary failed (non-transient): ${e.message}", e)
+                throw formatRestFailure(e)
+            }
+            Log.w(TAG, "[$taskKey] Personal API key primary transient failure (${e.message}); trying fallback", e)
+        }
+
+        return try {
+            onStatusUpdate("Switching to fast backup server...")
+            callRestGenerateContent(
+                apiKey = apiKey,
+                modelName = REST_FALLBACK_MODEL,
+                taskKey = taskKey,
+                prompt = prompt,
+                maxTokens = maxTokens,
+                timeoutMs = FALLBACK_TIMEOUT_MS,
+                parser = parser,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "[$taskKey] Personal API key fallback failed: ${e.message}", e)
+            throw formatRestFailure(e)
         }
     }
 
@@ -192,49 +654,78 @@ class PurposeAiService {
         taskKey: String,
         schema: Schema,
         prompt: String,
-        perAttemptTimeoutMs: Long = 28_000L,
+        maxTokens: Int = 4096,
         initialStatus: String = "Building your personal plan...",
         onStatusUpdate: (String) -> Unit = {},
         parser: (JSONObject) -> T,
     ): T {
-        var lastError: Throwable? = null
-
-        for ((index, modelName) in modelCascade.withIndex()) {
-            try {
-                if (index == 0) {
-                    onStatusUpdate(initialStatus)
-                } else {
-                    onStatusUpdate("Busy right now — switching to a backup server...")
-                }
-
-                val model = getOrCreateModel(modelName, taskKey, schema)
-                val response = withTimeout(perAttemptTimeoutMs) {
-                    model.generateContent(prompt)
-                }
-                val raw = response.text
-                if (raw.isNullOrBlank()) {
-                    throw IllegalStateException("Empty response from server.")
-                }
-                return parser(JSONObject(raw))
-            } catch (e: TimeoutCancellationException) {
-                Log.w(TAG, "[$taskKey] Engine $modelName timed out, failing over...", e)
-                lastError = e
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "[$taskKey] Engine $modelName failed (${e.message}), failing over...", e)
-                lastError = e
-            }
-
-            if (index < modelCascade.lastIndex) {
-                delay(250L)
-            }
+        val personalKey = personalKeyStore?.getApiKey()
+        if (!personalKey.isNullOrBlank()) {
+            return executeViaPersonalApiKey(
+                apiKey = personalKey,
+                taskKey = taskKey,
+                prompt = prompt,
+                maxTokens = maxTokens,
+                initialStatus = initialStatus,
+                onStatusUpdate = onStatusUpdate,
+                parser = parser,
+            )
         }
 
-        Log.e(TAG, "[$taskKey] All engines in failover cascade exhausted", lastError)
-        throw IllegalStateException(
-            "Servers are busy right now. Please tap again in a moment."
+        val primaryModel = getOrCreateModel(
+            modelName = PRIMARY_MODEL,
+            level = ThinkingLevel.LOW,
+            taskKey = taskKey,
+            schema = schema,
+            maxTokens = maxTokens,
         )
+        val fallbackModel = getOrCreateModel(
+            modelName = FALLBACK_MODEL,
+            level = ThinkingLevel.MINIMAL,
+            taskKey = taskKey,
+            schema = schema,
+            maxTokens = maxTokens,
+        )
+
+        suspend fun runStream(model: GenerativeModel, timeoutMs: Long): T {
+            val raw = withTimeout(timeoutMs) {
+                val buffer = StringBuilder()
+                model.generateContentStream(prompt).collect { chunk ->
+                    buffer.append(chunk.text.orEmpty())
+                }
+                buffer.toString()
+            }
+            if (raw.isBlank()) {
+                throw IllegalStateException("Server returned an empty response.")
+            }
+            return parser(JSONObject(raw))
+        }
+
+        try {
+            onStatusUpdate(initialStatus)
+            return runStream(primaryModel, PRIMARY_TIMEOUT_MS)
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            Log.w(TAG, "[$taskKey] Primary model timed out after ${PRIMARY_TIMEOUT_MS}ms; switching to backup", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isTransientAiFailure(e)) {
+                Log.e(TAG, "[$taskKey] Non-transient error on primary model: ${e.message}", e)
+                throw buildDiagnosticException(taskKey, e)
+            }
+            Log.w(TAG, "[$taskKey] Transient failure on primary model (${e.message}); switching to backup", e)
+        }
+
+        return try {
+            onStatusUpdate("Switching to fast backup server...")
+            runStream(fallbackModel, FALLBACK_TIMEOUT_MS)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "[$taskKey] Backup model also failed: ${e.message}", e)
+            throw buildDiagnosticException(taskKey, e)
+        }
     }
 
     suspend fun generateSixtyDayPlan(
@@ -300,6 +791,7 @@ class PurposeAiService {
             taskKey = "plan",
             schema = planSchema,
             prompt = prompt,
+            maxTokens = 8192,
             onStatusUpdate = onStatusUpdate,
         ) { json ->
             val outcomesArr = json.getJSONArray("projectedOutcomes")
@@ -490,7 +982,6 @@ class PurposeAiService {
             taskKey = "pulse",
             schema = pulseSchema,
             prompt = prompt,
-            perAttemptTimeoutMs = 20_000L,
         ) { json ->
             LeaderboardPulse(
                 headline = json.getString("headline"),
@@ -522,7 +1013,6 @@ class PurposeAiService {
             taskKey = "food",
             schema = foodSchema,
             prompt = prompt,
-            perAttemptTimeoutMs = 20_000L,
             initialStatus = "Calculating calories & macros...",
             onStatusUpdate = onStatusUpdate,
         ) { json ->
@@ -544,7 +1034,68 @@ class PurposeAiService {
         }
     }
 
-    private companion object {
-        const val TAG = "PurposeEngine"
+    companion object {
+        private const val TAG = "PurposeEngine"
+        private const val PRIMARY_MODEL = "gemini-4-hydrogen"
+        private const val FALLBACK_MODEL = "gemini-3.5-flash-lite"
+        private const val REST_PRIMARY_MODEL = "gemini-2.5-flash"
+        private const val REST_FALLBACK_MODEL = "gemini-2.5-flash-lite"
+        private const val PRIMARY_TIMEOUT_MS = 25_000L
+        private const val FALLBACK_TIMEOUT_MS = 35_000L
+
+        fun isAppCheckOrKeyError(message: String?): Boolean {
+            if (message.isNullOrBlank()) return false
+            val lower = message.lowercase(Locale.US)
+            return "app verification" in lower ||
+                "app check" in lower ||
+                "appcheck" in lower ||
+                "recaptcha" in lower ||
+                "403" in lower ||
+                "api key" in lower ||
+                "personal api key" in lower
+        }
+
+        private fun jsonObjectOf(vararg pairs: Pair<String, Any>): JSONObject =
+            JSONObject().apply {
+                for ((k, v) in pairs) put(k, v)
+            }
+
+        private fun jsonArrayOf(vararg items: Any): JSONArray =
+            JSONArray().apply {
+                for (item in items) put(item)
+            }
+
+        private fun restStringSchema(description: String? = null): JSONObject =
+            JSONObject().apply {
+                put("type", "STRING")
+                if (!description.isNullOrBlank()) put("description", description)
+            }
+
+        private fun restIntSchema(description: String? = null): JSONObject =
+            JSONObject().apply {
+                put("type", "INTEGER")
+                if (!description.isNullOrBlank()) put("description", description)
+            }
+
+        private fun restEnumSchema(values: List<String>, description: String? = null): JSONObject =
+            JSONObject().apply {
+                put("type", "STRING")
+                put("enum", JSONArray().apply { values.forEach { put(it) } })
+                if (!description.isNullOrBlank()) put("description", description)
+            }
+
+        private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
+        private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
+        private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
+            "unavailable",
+            "overloaded",
+            "high demand",
+            "resource exhausted",
+            "resource_exhausted",
+            "quota",
+            "rate limit",
+            "too many requests",
+            "deadline exceeded",
+        )
     }
 }

@@ -35,8 +35,10 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -69,11 +71,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.data.ai.PersonalAiKeyStore
 import com.example.data.ai.PurposeAiService
 import com.example.data.firebase.PurposeRepository
 import com.example.data.firebase.configureAppCheck
 import com.example.data.firebase.signOutUser
 import com.example.data.model.UiState
+import com.example.ui.components.ApiKeyGuideSheet
 import com.example.ui.components.BadgeUnlockedDialog
 import com.example.ui.components.OrbitalAmbientBackground
 import com.example.ui.screens.ArenaScreen
@@ -84,10 +88,10 @@ import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.OpeningSplashScreen
 import com.example.ui.screens.RoadmapScreen
 import com.example.ui.screens.WeightCaloriesScreen
+import com.example.ui.theme.BurgundyMain
 import com.example.ui.theme.InkBlack
 import com.example.ui.theme.MutedInk
 import com.example.ui.theme.MyPurposeTheme
-import com.example.ui.theme.PastelPeach
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.SoftStone
 import com.example.ui.viewmodel.PurposeViewModel
@@ -95,6 +99,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.launch
 
 private enum class PurposeTab(
     val route: String,
@@ -160,7 +165,7 @@ private fun AppContent() {
                 AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
             } else {
                 val uid = user.uid
-                val displayName = user.displayName ?: "Friend"
+                val displayName = user.displayName?.takeIf { it.isNotBlank() } ?: "Friend"
                 key(uid) {
                     AuthenticatedPurposeShell(
                         currentUserId = uid,
@@ -191,9 +196,11 @@ private fun AuthenticatedPurposeShell(
                 }
                 val databaseId = app.getString(R.string.firestore_database_id)
                 val db = FirebaseFirestore.getInstance(databaseId)
+                val personalKeyStore = PersonalAiKeyStore(app)
                 PurposeViewModel(
                     repository = PurposeRepository(db),
-                    aiService = PurposeAiService(),
+                    aiService = PurposeAiService(personalKeyStore),
+                    personalKeyStore = personalKeyStore,
                     currentUserId = currentUserId,
                     initialDisplayName = initialDisplayName,
                 )
@@ -211,6 +218,12 @@ private fun AuthenticatedPurposeShell(
     val foodStatus by viewModel.foodStatus.collectAsStateWithLifecycle()
     val actionError by viewModel.actionError.collectAsStateWithLifecycle()
 
+    val hasPersonalKey by viewModel.hasPersonalKey.collectAsStateWithLifecycle()
+    val maskedKeyPreview by viewModel.maskedKeyPreview.collectAsStateWithLifecycle()
+    val isVerifyingPersonalKey by viewModel.isVerifyingPersonalKey.collectAsStateWithLifecycle()
+    val personalKeyError by viewModel.personalKeyError.collectAsStateWithLifecycle()
+    var showApiKeyGuide by remember { mutableStateOf(false) }
+
     val leaderboardState by viewModel.leaderboardState.collectAsStateWithLifecycle()
     val incomingCheersState by viewModel.incomingCheersState.collectAsStateWithLifecycle()
     val postsState by viewModel.accountabilityPostsState.collectAsStateWithLifecycle()
@@ -219,16 +232,51 @@ private fun AuthenticatedPurposeShell(
     LaunchedEffect(actionError) {
         val msg = actionError
         if (msg != null) {
-            snackbarHostState.showSnackbar(msg)
+            if (PurposeAiService.isAppCheckOrKeyError(msg)) {
+                val res = snackbarHostState.showSnackbar(
+                    message = msg,
+                    actionLabel = "Setup Key",
+                    duration = SnackbarDuration.Long,
+                )
+                if (res == SnackbarResult.ActionPerformed) {
+                    viewModel.clearPersonalKeyError()
+                    showApiKeyGuide = true
+                }
+            } else {
+                snackbarHostState.showSnackbar(msg)
+            }
             viewModel.clearActionError()
         }
     }
 
     when (val state = dashboardState) {
         is UiState.Loading -> {
+            var showSlowHint by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(9_000L)
+                showSlowHint = true
+            }
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 OrbitalAmbientBackground()
-                CircularProgressIndicator(color = InkBlack, strokeWidth = 2.5.dp)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(24.dp),
+                ) {
+                    CircularProgressIndicator(color = InkBlack, strokeWidth = 2.5.dp)
+                    if (showSlowHint) {
+                        Text(
+                            text = "Taking a bit long to load your data. Check your internet connection.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MutedInk,
+                        )
+                        androidx.compose.material3.TextButton(
+                            onClick = { signOutUser(credentialManager, scope) }
+                        ) {
+                            Text("Back to Sign In", color = InkBlack)
+                        }
+                    }
+                }
             }
         }
         is UiState.Error -> {
@@ -240,11 +288,21 @@ private fun AuthenticatedPurposeShell(
                 contentAlignment = Alignment.Center,
             ) {
                 OrbitalAmbientBackground()
-                Text(
-                    text = state.message,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.error,
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = state.message,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    androidx.compose.material3.TextButton(
+                        onClick = { signOutUser(credentialManager, scope) }
+                    ) {
+                        Text("Back to Sign In", color = InkBlack)
+                    }
+                }
             }
         }
         is UiState.Success -> {
@@ -257,6 +315,11 @@ private fun AuthenticatedPurposeShell(
                     generationStatus = generationStatus,
                     isSavingPlan = isBusyAction,
                     actionError = actionError,
+                    hasPersonalKey = hasPersonalKey,
+                    onOpenApiKeySetup = {
+                        viewModel.clearPersonalKeyError()
+                        showApiKeyGuide = true
+                    },
                     onGeneratePlan = viewModel::generateOnboardingPlan,
                     onCommitPlan = viewModel::commitPlanAndEnterApp,
                 )
@@ -308,9 +371,9 @@ private fun AuthenticatedPurposeShell(
                                                 },
                                                 label = { Text(label) },
                                                 colors = NavigationRailItemDefaults.colors(
-                                                    selectedIconColor = InkBlack,
-                                                    selectedTextColor = InkBlack,
-                                                    indicatorColor = PastelPeach,
+                                                    selectedIconColor = PureWhite,
+                                                    selectedTextColor = BurgundyMain,
+                                                    indicatorColor = BurgundyMain,
                                                     unselectedIconColor = MutedInk,
                                                     unselectedTextColor = MutedInk,
                                                 ),
@@ -332,6 +395,11 @@ private fun AuthenticatedPurposeShell(
                                             dailyQuestGenState = dailyQuestGenState,
                                             generationStatus = generationStatus,
                                             isBusyAction = isBusyAction,
+                                            hasPersonalKey = hasPersonalKey,
+                                            onOpenApiKeySetup = {
+                                                viewModel.clearPersonalKeyError()
+                                                showApiKeyGuide = true
+                                            },
                                             onEnsureTodayQuest = { viewModel.ensureTodayQuestGenerated(data) },
                                             onRegenerateQuest = {
                                                 viewModel.generateTodayQuest(profile, data.phases, data.quests)
@@ -359,6 +427,11 @@ private fun AuthenticatedPurposeShell(
                                             isBusyAction = isBusyAction,
                                             isAnalyzingFood = isAnalyzingFood,
                                             foodStatus = foodStatus,
+                                            hasPersonalKey = hasPersonalKey,
+                                            onOpenApiKeySetup = {
+                                                viewModel.clearPersonalKeyError()
+                                                showApiKeyGuide = true
+                                            },
                                             onLogFood = viewModel::logFoodItem,
                                             onDeleteFoodLog = viewModel::deleteFoodLog,
                                             onQuickLogWeight = { newKg ->
@@ -368,7 +441,10 @@ private fun AuthenticatedPurposeShell(
                                         )
                                     }
                                     composable(PurposeTab.ARENA.route) {
-                                        ArenaScreen(data = data)
+                                        ArenaScreen(
+                                            data = data,
+                                            todayDateKey = viewModel.todayDateKey,
+                                        )
                                     }
                                     composable(PurposeTab.COMMUNITY.route) {
                                         CommunityScreen(
@@ -423,6 +499,45 @@ private fun AuthenticatedPurposeShell(
         BadgeUnlockedDialog(
             badge = unlockedBadge!!,
             onDismiss = viewModel::dismissUnlockedBadge,
+        )
+    }
+
+    if (showApiKeyGuide) {
+        ApiKeyGuideSheet(
+            hasSavedKey = hasPersonalKey,
+            maskedKeyPreview = maskedKeyPreview,
+            isVerifying = isVerifyingPersonalKey,
+            errorMessage = personalKeyError,
+            onSaveKey = { rawKey ->
+                viewModel.saveAndVerifyPersonalKey(rawKey) {
+                    showApiKeyGuide = false
+                    val currentSuccess = (dashboardState as? UiState.Success)?.data
+                    val currentProfile = currentSuccess?.profile
+                    if (currentSuccess != null && currentProfile != null && currentProfile.onboardingDone) {
+                        val todayMissing = currentSuccess.quests.none { it.dateKey == viewModel.todayDateKey }
+                        if (todayMissing) {
+                            viewModel.generateTodayQuest(
+                                currentProfile,
+                                currentSuccess.phases,
+                                currentSuccess.quests,
+                            )
+                        }
+                    }
+                    scope.launch {
+                        snackbarHostState.showSnackbar("Personal AI key connected!")
+                    }
+                }
+            },
+            onRemoveKey = {
+                viewModel.removePersonalKey()
+                scope.launch {
+                    snackbarHostState.showSnackbar("Saved personal key removed.")
+                }
+            },
+            onDismiss = {
+                viewModel.clearPersonalKeyError()
+                showApiKeyGuide = false
+            },
         )
     }
 }

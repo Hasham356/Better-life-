@@ -7,18 +7,18 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 
-private val MinimalPastelColorScheme = lightColorScheme(
+private val BlackWhiteBurgundyColorScheme = lightColorScheme(
     primary = InkBlack,
     onPrimary = PureWhite,
-    primaryContainer = PastelPeach,
-    onPrimaryContainer = InkBlack,
-    secondary = InkCharcoal,
+    primaryContainer = BurgundyMain,
+    onPrimaryContainer = PureWhite,
+    secondary = BurgundyMain,
     onSecondary = PureWhite,
-    secondaryContainer = PastelSky,
-    onSecondaryContainer = InkBlack,
+    secondaryContainer = BurgundySoftWash,
+    onSecondaryContainer = BurgundyDeep,
     tertiary = InkCharcoal,
     onTertiary = PureWhite,
-    tertiaryContainer = PastelLemon,
+    tertiaryContainer = SoftStone,
     onTertiaryContainer = InkBlack,
     background = PureWhite,
     onBackground = InkBlack,
@@ -29,10 +29,10 @@ private val MinimalPastelColorScheme = lightColorScheme(
     surfaceContainerLowest = PureWhite,
     surfaceContainerLow = SoftStone,
     surfaceContainer = SoftStone,
-    surfaceContainerHigh = PastelMist,
+    surfaceContainerHigh = SoftTrack,
     outline = SoftBorder,
     outlineVariant = SoftBorder,
-    error = SoftCrimson,
+    error = BurgundyMain,
     onError = PureWhite,
 )
 
@@ -47,7 +47,7 @@ val MyPurposeShapes = Shapes(
 @Composable
 fun MyPurposeTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = MinimalPastelColorScheme,
+        colorScheme = BlackWhiteBurgundyColorScheme,
         typography = MyPurposeTypography,
         shapes = MyPurposeShapes,
         content = content,

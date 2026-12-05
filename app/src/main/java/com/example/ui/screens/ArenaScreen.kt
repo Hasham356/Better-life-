@@ -50,25 +50,30 @@ import com.example.R
 import com.example.data.model.BadgeEmblemType
 import com.example.data.model.BadgeRarity
 import com.example.data.model.CustomBadge
-import com.example.ui.components.AnimatedStreakFlame
 import com.example.ui.components.DynamicBadgeCrest
+import com.example.ui.components.StreakDetail3DDialog
+import com.example.ui.components.StreakMonumentHeroCard
+import com.example.ui.theme.BurgundyMain
 import com.example.ui.theme.InkBlack
 import com.example.ui.theme.MutedInk
-import com.example.ui.theme.PastelLemon
-import com.example.ui.theme.PastelLilac
-import com.example.ui.theme.PastelMist
-import com.example.ui.theme.PastelPeach
-import com.example.ui.theme.PastelSky
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.SoftBorder
 import com.example.ui.theme.SoftStone
 import com.example.ui.viewmodel.PurposeDashboardData
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val baseStreakMilestones = listOf(3L, 7L, 14L, 21L, 30L, 45L, 60L, 90L, 120L)
 
 @Composable
-fun ArenaScreen(data: PurposeDashboardData) {
+fun ArenaScreen(
+    data: PurposeDashboardData,
+    todayDateKey: String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+) {
     val profile = data.profile ?: return
+    val isIgnitedToday = profile.lastActiveDate == todayDateKey
+    var showStreakVault by remember { mutableStateOf(false) }
     val safeTargetDays = profile.targetDays.coerceIn(10L, 120L)
     val streakMilestones = remember(safeTargetDays) {
         (baseStreakMilestones.filter { it <= safeTargetDays } + safeTargetDays)
@@ -77,7 +82,6 @@ fun ArenaScreen(data: PurposeDashboardData) {
     }
     var selectedBadge by remember { mutableStateOf<CustomBadge?>(null) }
     var selectedRarityFilter by remember { mutableStateOf<BadgeRarity?>(null) }
-    val badgePastels = listOf(PastelSky, PastelPeach, PastelLemon, PastelLilac, PastelMist)
 
     val filteredBadges = remember(data.badges, selectedRarityFilter) {
         if (selectedRarityFilter == null) {
@@ -142,93 +146,20 @@ fun ArenaScreen(data: PurposeDashboardData) {
             }
         }
 
-        // Streak & Consistency Rewards Chain
+        // Interactive 3D Streak Monument & 3D Milestone Pedestal Chain
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = PastelLemon),
-                shape = RoundedCornerShape(28.dp),
+            StreakMonumentHeroCard(
+                streakDays = profile.currentStreak,
+                longestStreak = profile.longestStreak,
+                auraLevel = profile.auraLevel,
+                targetDays = safeTargetDays,
+                isIgnitedToday = isIgnitedToday,
+                milestones = streakMilestones,
+                onInspect3D = { showStreakVault = true },
                 modifier = Modifier
                     .widthIn(max = 620.dp)
                     .fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(PureWhite),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            AnimatedStreakFlame(streakDays = profile.currentStreak, size = 26.dp)
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${profile.currentStreak}-Day Streak",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = InkBlack,
-                            )
-                            Text(
-                                text = "Best ${profile.longestStreak}d • Aura LV ${profile.auraLevel}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = InkBlack.copy(alpha = 0.72f),
-                            )
-                        }
-                        Icon(
-                            painter = painterResource(id = R.drawable.vec_trophy),
-                            contentDescription = null,
-                            tint = InkBlack,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        streakMilestones.forEach { milestone ->
-                            val reached = profile.longestStreak >= milestone
-                            Surface(
-                                color = if (reached) InkBlack else PureWhite.copy(alpha = 0.82f),
-                                shape = RoundedCornerShape(16.dp),
-                                border = if (reached) null else BorderStroke(1.dp, SoftBorder),
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    Icon(
-                                        painter = painterResource(
-                                            id = if (reached) R.drawable.vec_check else R.drawable.vec_flame
-                                        ),
-                                        contentDescription = null,
-                                        tint = if (reached) PureWhite else InkBlack,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                    Spacer(modifier = Modifier.height(3.dp))
-                                    Text(
-                                        text = "${milestone}D",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (reached) PureWhite else InkBlack,
-                                    )
-                                    Text(
-                                        text = if (reached) "Done" else "+${milestone * 15}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (reached) PureWhite.copy(alpha = 0.8f) else MutedInk,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            )
         }
 
         // Interactive Rarity Filter Row
@@ -331,7 +262,7 @@ fun ArenaScreen(data: PurposeDashboardData) {
                         val colorIdx = data.badges.indexOf(badge).coerceAtLeast(colIdx)
                         BadgeShowcaseTile(
                             badge = badge,
-                            cardColor = badgePastels[colorIdx % badgePastels.size],
+                            useBurgundyAccent = colorIdx % 2 == 0,
                             onClick = { selectedBadge = badge },
                             modifier = Modifier.weight(1f),
                         )
@@ -396,12 +327,23 @@ fun ArenaScreen(data: PurposeDashboardData) {
             },
         )
     }
+
+    if (showStreakVault) {
+        StreakDetail3DDialog(
+            streakDays = profile.currentStreak,
+            longestStreak = profile.longestStreak,
+            targetDays = safeTargetDays,
+            isIgnitedToday = isIgnitedToday,
+            isCelebration = false,
+            onDismiss = { showStreakVault = false },
+        )
+    }
 }
 
 @Composable
 private fun BadgeShowcaseTile(
     badge: CustomBadge,
-    cardColor: androidx.compose.ui.graphics.Color,
+    useBurgundyAccent: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -409,7 +351,13 @@ private fun BadgeShowcaseTile(
     val emblem = BadgeEmblemType.fromKey(badge.emblemType)
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = cardColor),
+        colors = CardDefaults.cardColors(
+            containerColor = if (useBurgundyAccent) PureWhite else SoftStone
+        ),
+        border = BorderStroke(
+            width = if (useBurgundyAccent) 1.3.dp else 1.dp,
+            color = if (useBurgundyAccent) BurgundyMain else SoftBorder,
+        ),
         shape = RoundedCornerShape(24.dp),
         modifier = modifier
             .clip(RoundedCornerShape(24.dp))
@@ -431,17 +379,17 @@ private fun BadgeShowcaseTile(
                 Text(
                     text = rarity.label.uppercase(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = InkBlack.copy(alpha = 0.65f),
+                    color = if (useBurgundyAccent) BurgundyMain else MutedInk,
                 )
                 Surface(
-                    color = PureWhite.copy(alpha = 0.78f),
+                    color = if (useBurgundyAccent) BurgundyMain else InkBlack,
                     shape = RoundedCornerShape(8.dp),
                 ) {
                     Text(
                         text = "+${badge.auraBonus}",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = InkBlack,
+                        color = PureWhite,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }

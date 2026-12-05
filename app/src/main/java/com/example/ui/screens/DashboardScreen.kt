@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -53,6 +55,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.ai.PurposeAiService
 import com.example.data.model.DailyQuest
 import com.example.data.model.HabitItem
 import com.example.data.model.HabitPillar
@@ -65,17 +68,15 @@ import com.example.ui.components.BlackCircleActionButton
 import com.example.ui.components.MinimalWeekStrip
 import com.example.ui.components.PillarRadialRingGrid
 import com.example.ui.components.QuickFocusTimerCard
-import com.example.ui.theme.CleanEmerald
+import com.example.ui.components.StreakDetail3DDialog
+import com.example.ui.components.StreakMomentumStrip
+import com.example.ui.theme.BurgundyDeep
+import com.example.ui.theme.BurgundyMain
+import com.example.ui.theme.BurgundySoftWash
 import com.example.ui.theme.InkBlack
 import com.example.ui.theme.MutedInk
-import com.example.ui.theme.PastelLemon
-import com.example.ui.theme.PastelMint
-import com.example.ui.theme.PastelMist
-import com.example.ui.theme.PastelPeach
-import com.example.ui.theme.PastelSky
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.SoftBorder
-import com.example.ui.theme.SoftCrimson
 import com.example.ui.theme.SoftStone
 import com.example.ui.viewmodel.PurposeDashboardData
 
@@ -86,6 +87,8 @@ fun DashboardScreen(
     dailyQuestGenState: UiState<DailyQuest>?,
     generationStatus: String,
     isBusyAction: Boolean,
+    hasPersonalKey: Boolean = false,
+    onOpenApiKeySetup: () -> Unit = {},
     onEnsureTodayQuest: () -> Unit,
     onRegenerateQuest: () -> Unit,
     onCompleteHabit: (HabitItem) -> Unit,
@@ -94,9 +97,22 @@ fun DashboardScreen(
 ) {
     val profile = data.profile ?: return
     val todayQuest = data.quests.firstOrNull { it.dateKey == todayDateKey }
+    val isIgnitedToday = profile.lastActiveDate == todayDateKey
 
     var showCompleteDialog by remember { mutableStateOf(false) }
     var reflectionInput by remember { mutableStateOf("") }
+    var showStreakDialog by remember { mutableStateOf(false) }
+    var isStreakCelebration by remember { mutableStateOf(false) }
+    var previousStreakSeen by remember(profile.userId) { mutableStateOf<Long?>(null) }
+
+    LaunchedEffect(profile.currentStreak) {
+        val prev = previousStreakSeen
+        if (prev != null && profile.currentStreak > prev && todayQuest?.questStatus != "completed") {
+            isStreakCelebration = true
+            showStreakDialog = true
+        }
+        previousStreakSeen = profile.currentStreak
+    }
 
     LaunchedEffect(profile.userId, todayDateKey, todayQuest == null) {
         if (todayQuest == null) {
@@ -135,23 +151,53 @@ fun DashboardScreen(
                     )
                 }
                 Surface(
-                    color = SoftStone,
+                    onClick = {
+                        isStreakCelebration = false
+                        showStreakDialog = true
+                    },
+                    color = if (isIgnitedToday) BurgundySoftWash else SoftStone,
+                    border = BorderStroke(
+                        1.2.dp,
+                        if (isIgnitedToday) BurgundyMain else SoftBorder,
+                    ),
                     shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.testTag("dashboard_streak_pill"),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        AnimatedStreakFlame(streakDays = profile.currentStreak, size = 18.dp)
+                        AnimatedStreakFlame(
+                            streakDays = profile.currentStreak,
+                            size = 20.dp,
+                            isIgnitedToday = isIgnitedToday,
+                        )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "${profile.currentStreak}d",
                             style = MaterialTheme.typography.labelLarge,
-                            color = InkBlack,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isIgnitedToday) BurgundyDeep else InkBlack,
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                IconButton(
+                    onClick = onOpenApiKeySetup,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(CircleShape)
+                        .background(if (hasPersonalKey) BurgundyMain else SoftStone)
+                        .testTag("dashboard_apikey_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Key,
+                        contentDescription = if (hasPersonalKey) "Personal AI Key Connected" else "Setup Free AI Key",
+                        tint = if (hasPersonalKey) PureWhite else InkBlack,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
                 IconButton(
                     onClick = onSignOut,
                     modifier = Modifier
@@ -171,7 +217,26 @@ fun DashboardScreen(
         item {
             MinimalWeekStrip(
                 currentDay = profile.currentDay,
+                streakDays = profile.currentStreak,
+                isIgnitedToday = isIgnitedToday,
                 modifier = Modifier.widthIn(max = 620.dp),
+            )
+        }
+
+        // Interactive 3D Streak Monument & 7-Day Momentum Strip
+        item {
+            StreakMomentumStrip(
+                streakDays = profile.currentStreak,
+                longestStreak = profile.longestStreak,
+                targetDays = profile.targetDays,
+                isIgnitedToday = isIgnitedToday,
+                onClick = {
+                    isStreakCelebration = false
+                    showStreakDialog = true
+                },
+                modifier = Modifier
+                    .widthIn(max = 620.dp)
+                    .fillMaxWidth(),
             )
         }
 
@@ -193,6 +258,7 @@ fun DashboardScreen(
                 generationStatus = generationStatus,
                 isBusy = isBusyAction,
                 onRetry = onRegenerateQuest,
+                onOpenApiKeySetup = onOpenApiKeySetup,
                 onOpenComplete = { showCompleteDialog = true },
                 modifier = Modifier
                     .widthIn(max = 620.dp)
@@ -341,6 +407,20 @@ fun DashboardScreen(
             },
         )
     }
+
+    if (showStreakDialog) {
+        StreakDetail3DDialog(
+            streakDays = profile.currentStreak,
+            longestStreak = profile.longestStreak,
+            targetDays = profile.targetDays,
+            isIgnitedToday = isIgnitedToday,
+            isCelebration = isStreakCelebration,
+            onDismiss = {
+                showStreakDialog = false
+                isStreakCelebration = false
+            },
+        )
+    }
 }
 
 @Composable
@@ -349,7 +429,7 @@ private fun AuraHeroCard(
     modifier: Modifier = Modifier,
 ) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = PastelPeach),
+        colors = CardDefaults.cardColors(containerColor = BurgundyMain),
         shape = RoundedCornerShape(28.dp),
         modifier = modifier,
     ) {
@@ -381,19 +461,19 @@ private fun AuraHeroCard(
                     Text(
                         text = "MAIN GOAL",
                         style = MaterialTheme.typography.labelSmall,
-                        color = InkBlack.copy(alpha = 0.65f),
+                        color = PureWhite.copy(alpha = 0.78f),
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = profile.mainGoal,
                         style = MaterialTheme.typography.titleLarge,
-                        color = InkBlack,
+                        color = PureWhite,
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = profile.visionHeadline.ifBlank { "${safeTargetDays}-Day Journey" },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = InkBlack.copy(alpha = 0.72f),
+                        color = PureWhite.copy(alpha = 0.85f),
                     )
                 }
             }
@@ -406,19 +486,19 @@ private fun AuraHeroCard(
                 Text(
                     text = "Checkpoint $activeCheckpoint/$totalCheckpoints",
                     style = MaterialTheme.typography.labelMedium,
-                    color = InkBlack.copy(alpha = 0.75f),
+                    color = PureWhite.copy(alpha = 0.85f),
                 )
                 Text(
                     text = "${((profile.currentDay.toFloat() / safeTargetDays.toFloat()) * 100).toInt()}% • Day ${profile.currentDay}/$safeTargetDays",
                     style = MaterialTheme.typography.labelMedium,
-                    color = InkBlack,
+                    color = PureWhite,
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
             AnimatedStatBar(
                 progress = profile.currentDay.toFloat() / safeTargetDays.toFloat(),
-                accentColor = InkBlack,
-                trackColor = InkBlack.copy(alpha = 0.14f),
+                accentColor = PureWhite,
+                trackColor = PureWhite.copy(alpha = 0.25f),
                 height = 8.dp,
             )
         }
@@ -432,12 +512,19 @@ private fun DailyAiQuestCard(
     generationStatus: String,
     isBusy: Boolean,
     onRetry: () -> Unit,
+    onOpenApiKeySetup: () -> Unit,
     onOpenComplete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cardColor = if (todayQuest?.questStatus == "completed") PastelMint else PastelSky
+    val isCompleted = todayQuest?.questStatus == "completed"
     Card(
-        colors = CardDefaults.cardColors(containerColor = cardColor),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isCompleted) BurgundySoftWash else PureWhite
+        ),
+        border = BorderStroke(
+            width = if (isCompleted) 1.5.dp else 1.4.dp,
+            color = BurgundyMain,
+        ),
         shape = RoundedCornerShape(28.dp),
         modifier = modifier,
     ) {
@@ -454,25 +541,25 @@ private fun DailyAiQuestCard(
                     Icon(
                         painter = painterResource(id = R.drawable.vec_sparkles),
                         contentDescription = null,
-                        tint = InkBlack,
+                        tint = BurgundyMain,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "TODAY'S CHALLENGE",
                         style = MaterialTheme.typography.labelSmall,
-                        color = InkBlack.copy(alpha = 0.7f),
+                        color = BurgundyMain,
                     )
                 }
                 if (todayQuest != null) {
                     Surface(
-                        color = PureWhite.copy(alpha = 0.7f),
+                        color = BurgundyMain,
                         shape = RoundedCornerShape(12.dp),
                     ) {
                         Text(
                             text = "+${todayQuest.auraReward} pts",
                             style = MaterialTheme.typography.labelMedium,
-                            color = InkBlack,
+                            color = PureWhite,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
@@ -500,8 +587,9 @@ private fun DailyAiQuestCard(
                                 )
                                 Surface(
                                     onClick = { showNarrative = !showNarrative },
-                                    color = PureWhite.copy(alpha = 0.72f),
+                                    color = SoftStone,
                                     shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, SoftBorder),
                                 ) {
                                     Text(
                                         text = if (showNarrative) "Hide note" else "Note",
@@ -521,7 +609,7 @@ private fun DailyAiQuestCard(
                             }
 
                             Surface(
-                                color = PureWhite.copy(alpha = 0.78f),
+                                color = SoftStone,
                                 shape = RoundedCornerShape(20.dp),
                             ) {
                                 Row(
@@ -584,21 +672,21 @@ private fun DailyAiQuestCard(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(16.dp))
-                                        .background(PureWhite.copy(alpha = 0.75f))
+                                        .background(BurgundyMain)
                                         .padding(12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.vec_check),
                                         contentDescription = "Completed",
-                                        tint = CleanEmerald,
+                                        tint = PureWhite,
                                         modifier = Modifier.size(18.dp),
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Text(
                                         text = "Done for today! Your new badge is saved in Badges.",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = CleanEmerald,
+                                        color = PureWhite,
                                     )
                                 }
                             } else {
@@ -638,12 +726,36 @@ private fun DailyAiQuestCard(
                     Text(
                         text = genState.message,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = SoftCrimson,
+                        color = BurgundyDeep,
                     )
+                    if (PurposeAiService.isAppCheckOrKeyError(genState.message)) {
+                        Button(
+                            onClick = onOpenApiKeySetup,
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = InkBlack,
+                                contentColor = PureWhite,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("quest_error_setup_apikey_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Key,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Setup Free AI Key (30s)")
+                        }
+                    }
                     OutlinedButton(
                         onClick = onRetry,
                         border = BorderStroke(1.dp, InkBlack),
-                        modifier = Modifier.testTag("retry_daily_quest_button"),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("retry_daily_quest_button"),
                     ) {
                         Icon(
                             painter = painterResource(id = R.drawable.vec_refresh),
@@ -685,7 +797,7 @@ private fun MicroAnchorPill(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = PureWhite.copy(alpha = 0.78f),
+        color = SoftStone,
         shape = RoundedCornerShape(16.dp),
         modifier = modifier,
     ) {
@@ -694,7 +806,7 @@ private fun MicroAnchorPill(
                 Icon(
                     painter = painterResource(id = iconRes),
                     contentDescription = null,
-                    tint = InkBlack,
+                    tint = BurgundyMain,
                     modifier = Modifier.size(13.dp),
                 )
                 Spacer(modifier = Modifier.width(5.dp))
@@ -720,12 +832,11 @@ private fun HabitTrackerRow(
     modifier: Modifier = Modifier,
 ) {
     val pillar = HabitPillar.fromKey(habit.pillar)
+    val useBurgundyOutline = isDoneToday || pillar == HabitPillar.MAIN_GOAL || pillar == HabitPillar.HEALTH
     val cardColor = when {
-        isDoneToday -> PastelMint
-        pillar == HabitPillar.MAIN_GOAL -> PastelPeach
-        pillar == HabitPillar.HEALTH -> PastelSky
-        pillar == HabitPillar.MINDSET -> PastelMist
-        else -> PastelLemon
+        isDoneToday -> BurgundySoftWash
+        useBurgundyOutline -> PureWhite
+        else -> SoftStone
     }
 
     val pillarIcon = when (pillar) {
@@ -737,6 +848,10 @@ private fun HabitTrackerRow(
 
     Card(
         colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(
+            width = if (isDoneToday) 1.5.dp else 1.dp,
+            color = if (useBurgundyOutline) BurgundyMain else SoftBorder,
+        ),
         shape = RoundedCornerShape(24.dp),
         modifier = modifier,
     ) {
@@ -750,13 +865,13 @@ private fun HabitTrackerRow(
                 modifier = Modifier
                     .size(42.dp)
                     .clip(CircleShape)
-                    .background(PureWhite.copy(alpha = 0.85f)),
+                    .background(if (isDoneToday) PureWhite else SoftStone),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     painter = painterResource(id = pillarIcon),
                     contentDescription = pillar.label,
-                    tint = if (isDoneToday) CleanEmerald else InkBlack,
+                    tint = if (useBurgundyOutline) BurgundyMain else InkBlack,
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -771,7 +886,7 @@ private fun HabitTrackerRow(
                 Text(
                     text = habit.microAction,
                     style = MaterialTheme.typography.bodySmall,
-                    color = InkBlack.copy(alpha = 0.74f),
+                    color = MutedInk,
                     maxLines = 2,
                 )
                 Spacer(modifier = Modifier.height(6.dp))
@@ -780,21 +895,21 @@ private fun HabitTrackerRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Surface(
-                        color = PureWhite.copy(alpha = 0.72f),
+                        color = if (isDoneToday) BurgundyMain else SoftStone,
                         shape = RoundedCornerShape(8.dp),
                     ) {
                         Text(
                             text = "+${habit.auraReward} pts",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = InkBlack,
+                            color = if (isDoneToday) PureWhite else InkBlack,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                         )
                     }
                     Text(
                         text = "${pillar.label} • ${habit.totalCompletions}x",
                         style = MaterialTheme.typography.labelSmall,
-                        color = InkBlack.copy(alpha = 0.7f),
+                        color = MutedInk,
                     )
                 }
             }
@@ -805,7 +920,7 @@ private fun HabitTrackerRow(
                 onClick = onComplete,
                 enabled = enabled && !isDoneToday,
                 size = 46.dp,
-                containerColor = if (isDoneToday) CleanEmerald else InkBlack,
+                containerColor = if (isDoneToday) BurgundyMain else InkBlack,
                 iconTint = PureWhite,
                 modifier = Modifier.testTag("habit_toggle_${habit.id}"),
             )

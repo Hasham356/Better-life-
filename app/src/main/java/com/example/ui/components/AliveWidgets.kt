@@ -60,19 +60,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.LeaderboardEntry
-import com.example.ui.theme.CleanEmerald
+import com.example.ui.theme.BurgundyBright
+import com.example.ui.theme.BurgundyDeep
+import com.example.ui.theme.BurgundyMain
 import com.example.ui.theme.InkBlack
 import com.example.ui.theme.MutedInk
-import com.example.ui.theme.PastelLemon
-import com.example.ui.theme.PastelMint
-import com.example.ui.theme.PastelMist
-import com.example.ui.theme.PastelPeach
-import com.example.ui.theme.PastelSky
 import com.example.ui.theme.PureWhite
-import com.example.ui.theme.SkyNodeBlue
 import com.example.ui.theme.SoftBorder
 import com.example.ui.theme.SoftStone
-import com.example.ui.theme.WarmGold
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -158,7 +153,7 @@ fun QuickFocusTimerCard(
                     if (isRunning) {
                         rotate(orbitAngle, pivot = center) {
                             drawOval(
-                                color = WarmGold.copy(alpha = 0.85f),
+                                color = BurgundyBright.copy(alpha = 0.85f),
                                 topLeft = Offset(center.x - size.width * 0.45f, center.y - size.height * 0.30f),
                                 size = Size(size.width * 0.90f, size.height * 0.60f),
                                 style = Stroke(width = 1.4.dp.toPx()),
@@ -166,7 +161,7 @@ fun QuickFocusTimerCard(
                         }
                     }
                     drawArc(
-                        color = if (isRunning) CleanEmerald else InkBlack,
+                        color = if (isRunning) BurgundyMain else InkBlack,
                         startAngle = -90f,
                         sweepAngle = 360f * progress,
                         useCenter = false,
@@ -193,7 +188,7 @@ fun QuickFocusTimerCard(
                     Icon(
                         painter = painterResource(id = R.drawable.vec_clock),
                         contentDescription = null,
-                        tint = InkBlack,
+                        tint = if (isRunning) BurgundyMain else InkBlack,
                         modifier = Modifier.size(15.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -201,7 +196,7 @@ fun QuickFocusTimerCard(
                         text = if (isRunning) "FOCUS ACTIVE" else "FOCUS SESSION",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = if (isRunning) CleanEmerald else MutedInk,
+                        color = if (isRunning) BurgundyMain else MutedInk,
                     )
                 }
                 Text(
@@ -251,7 +246,7 @@ fun QuickFocusTimerCard(
                         if (remainingSeconds == 0) remainingSeconds = selectedMinutes * 60
                         isRunning = !isRunning
                     },
-                    containerColor = if (isRunning) CleanEmerald else InkBlack,
+                    containerColor = if (isRunning) BurgundyMain else InkBlack,
                     size = 46.dp,
                     modifier = Modifier.testTag("focus_timer_toggle"),
                 )
@@ -294,16 +289,18 @@ fun PillarRadialRingGrid(
                 label = "Main Goal",
                 value = goalProgress,
                 iconRes = R.drawable.vec_flag,
-                cardColor = PastelPeach,
-                ringColor = InkBlack,
+                cardColor = PureWhite,
+                borderColor = BurgundyMain,
+                ringColor = BurgundyMain,
                 modifier = Modifier.weight(1f),
             )
             PillarRingTile(
                 label = "Health",
                 value = healthProgress,
                 iconRes = R.drawable.vec_heart,
-                cardColor = PastelSky,
-                ringColor = CleanEmerald,
+                cardColor = SoftStone,
+                borderColor = SoftBorder,
+                ringColor = BurgundyMain,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -315,7 +312,8 @@ fun PillarRadialRingGrid(
                 label = "Mindset",
                 value = mindsetProgress,
                 iconRes = R.drawable.vec_brain,
-                cardColor = PastelMist,
+                cardColor = SoftStone,
+                borderColor = SoftBorder,
                 ringColor = InkBlack,
                 modifier = Modifier.weight(1f),
             )
@@ -323,7 +321,8 @@ fun PillarRadialRingGrid(
                 label = "Motivation",
                 value = motivationProgress,
                 iconRes = R.drawable.vec_zap,
-                cardColor = PastelLemon,
+                cardColor = PureWhite,
+                borderColor = BurgundyMain,
                 ringColor = InkBlack,
                 modifier = Modifier.weight(1f),
             )
@@ -337,6 +336,7 @@ private fun PillarRingTile(
     value: Long,
     @DrawableRes iconRes: Int,
     cardColor: Color,
+    borderColor: Color,
     ringColor: Color,
     modifier: Modifier = Modifier,
 ) {
@@ -348,6 +348,7 @@ private fun PillarRingTile(
 
     Surface(
         color = cardColor,
+        border = BorderStroke(1.2.dp, borderColor),
         shape = RoundedCornerShape(22.dp),
         modifier = modifier,
     ) {
@@ -535,7 +536,7 @@ fun WeightTrajectoryChart(
                 drawPath(
                     path = fillPath,
                     brush = Brush.verticalGradient(
-                        colors = listOf(PastelSky.copy(alpha = 0.55f), PureWhite.copy(alpha = 0f))
+                        colors = listOf(BurgundyMain.copy(alpha = 0.18f), PureWhite.copy(alpha = 0f))
                     ),
                 )
                 drawPath(
@@ -548,11 +549,11 @@ fun WeightTrajectoryChart(
                 drawCircle(color = InkBlack, radius = 5.5.dp.toPx(), center = Offset(padX, startY))
                 val goalPt = Offset(padX + w, endY)
                 drawCircle(
-                    color = CleanEmerald.copy(alpha = 0.24f),
+                    color = BurgundyMain.copy(alpha = 0.24f),
                     radius = 9.dp.toPx() * pulse,
                     center = goalPt,
                 )
-                drawCircle(color = CleanEmerald, radius = 6.dp.toPx(), center = goalPt)
+                drawCircle(color = BurgundyMain, radius = 6.dp.toPx(), center = goalPt)
                 drawCircle(
                     color = PureWhite,
                     radius = 2.5.dp.toPx(),
@@ -573,7 +574,7 @@ fun WeightTrajectoryChart(
                     text = "Goal: ${String.format(Locale.US, "%.1f", targetKg)} kg",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    color = CleanEmerald,
+                    color = BurgundyMain,
                 )
             }
         }
@@ -595,7 +596,8 @@ fun LeaderboardPodiumView(
     val top3 = entries.getOrNull(2)
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = PastelMist.copy(alpha = 0.72f)),
+        colors = CardDefaults.cardColors(containerColor = SoftStone),
+        border = BorderStroke(1.dp, SoftBorder),
         shape = RoundedCornerShape(26.dp),
         modifier = modifier,
     ) {
@@ -607,7 +609,7 @@ fun LeaderboardPodiumView(
                 Icon(
                     painter = painterResource(id = R.drawable.vec_trophy),
                     contentDescription = null,
-                    tint = InkBlack,
+                    tint = BurgundyMain,
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -629,7 +631,7 @@ fun LeaderboardPodiumView(
                     entry = top2,
                     isCurrentUser = top2?.userId == currentUserId,
                     heightDp = 64,
-                    cardColor = PastelSky,
+                    cardColor = PureWhite,
                     modifier = Modifier.weight(1f),
                 )
                 PodiumSlot(
@@ -637,7 +639,7 @@ fun LeaderboardPodiumView(
                     entry = top1,
                     isCurrentUser = top1?.userId == currentUserId,
                     heightDp = 88,
-                    cardColor = PastelLemon,
+                    cardColor = BurgundyMain,
                     modifier = Modifier.weight(1.1f),
                 )
                 PodiumSlot(
@@ -645,7 +647,7 @@ fun LeaderboardPodiumView(
                     entry = top3,
                     isCurrentUser = top3?.userId == currentUserId,
                     heightDp = 50,
-                    cardColor = PastelPeach,
+                    cardColor = BurgundyDeep,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -662,6 +664,7 @@ private fun PodiumSlot(
     cardColor: Color,
     modifier: Modifier = Modifier,
 ) {
+    val onCardText = if (cardColor == PureWhite) InkBlack else PureWhite
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -684,7 +687,7 @@ private fun PodiumSlot(
                         }
                     ),
                     contentDescription = "Rank $rank",
-                    tint = if (rank == 1) WarmGold else InkBlack,
+                    tint = if (rank == 1) PureWhite else InkBlack,
                     modifier = Modifier.size(if (rank == 1) 22.dp else 18.dp),
                 )
             }
@@ -701,7 +704,10 @@ private fun PodiumSlot(
             Surface(
                 color = cardColor,
                 shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 10.dp, bottomEnd = 10.dp),
-                border = BorderStroke(if (isCurrentUser) 2.dp else 1.dp, InkBlack),
+                border = BorderStroke(
+                    width = if (isCurrentUser) 2.dp else 1.2.dp,
+                    color = if (isCurrentUser) InkBlack else BurgundyMain,
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(heightDp.dp),
@@ -715,12 +721,12 @@ private fun PodiumSlot(
                         text = "#$rank",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = InkBlack,
+                        color = onCardText,
                     )
                     Text(
                         text = "LV ${entry.auraLevel}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = InkBlack.copy(alpha = 0.78f),
+                        color = onCardText.copy(alpha = 0.82f),
                     )
                 }
             }

@@ -8,4 +8,9 @@
     <string name="nav_arena">Badges</string>
     <string name="nav_community">Friends</string>
     <string name="error_generic">Something went wrong. Please try again.</string>
+    <string name="sign_in_google_browser">Having trouble? Sign in via Browser</string>
+    <string name="api_key_guide_title">Connect Free AI Key</string>
+    <string name="api_key_guide_url">https://aistudio.google.com/app/apikey</string>
+    <string name="api_key_open_page">Open Create API Key Page</string>
+    <string name="api_key_setup_cta">Setup Free AI Key (30s)</string>
 </resources>

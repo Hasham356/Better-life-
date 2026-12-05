@@ -62,21 +62,16 @@ import com.example.data.model.FoodLogEntry
 import com.example.data.model.MealType
 import com.example.data.model.WeightGoalMode
 import com.example.data.model.WellnessEstimate
-import com.example.ui.theme.CleanEmerald
+import com.example.ui.theme.BurgundyDeep
+import com.example.ui.theme.BurgundyMain
+import com.example.ui.theme.BurgundySoftWash
 import com.example.ui.theme.InkBlack
 import com.example.ui.theme.MutedInk
-import com.example.ui.theme.PastelLemon
-import com.example.ui.theme.PastelMint
-import com.example.ui.theme.PastelMist
-import com.example.ui.theme.PastelPeach
-import com.example.ui.theme.PastelSky
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.SoftBorder
-import com.example.ui.theme.SoftCrimson
-import com.example.ui.theme.SoftCrimsonBg
 import com.example.ui.theme.SoftStone
 import com.example.ui.theme.SoftTrack
-import com.example.ui.theme.WarmGold
+import com.example.ui.theme.SubtleInk
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -107,16 +102,11 @@ fun WeightClosenessCard(
         label = "weight_closeness_ratio",
     )
 
-    val cardBg = when (estimate.mode) {
-        WeightGoalMode.LOSS -> PastelSky
-        WeightGoalMode.GAIN -> PastelPeach
-        WeightGoalMode.MAINTAIN -> PastelMint
-    }
     val deltaDone = abs(startKg - currentWeightKg)
     val weeksRounded = estimate.estimatedWeeks.roundToInt().coerceAtLeast(1)
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = cardBg),
+        colors = CardDefaults.cardColors(containerColor = BurgundyMain),
         shape = RoundedCornerShape(28.dp),
         modifier = modifier,
     ) {
@@ -139,7 +129,7 @@ fun WeightClosenessCard(
                             }
                         ),
                         contentDescription = null,
-                        tint = InkBlack,
+                        tint = PureWhite,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -147,24 +137,24 @@ fun WeightClosenessCard(
                         text = "TARGET WEIGHT PROGRESS",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = InkBlack.copy(alpha = 0.72f),
+                        color = PureWhite.copy(alpha = 0.82f),
                     )
                 }
 
                 OutlinedButton(
                     onClick = onOpenQuickWeighIn,
-                    border = BorderStroke(1.2.dp, InkBlack),
+                    border = BorderStroke(1.2.dp, PureWhite.copy(alpha = 0.85f)),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.testTag("quick_weigh_in_button"),
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.vec_plus),
                         contentDescription = null,
-                        tint = InkBlack,
+                        tint = PureWhite,
                         modifier = Modifier.size(14.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Log Weight", color = InkBlack, style = MaterialTheme.typography.labelMedium)
+                    Text("Log Weight", color = PureWhite, style = MaterialTheme.typography.labelMedium)
                 }
             }
 
@@ -189,7 +179,7 @@ fun WeightClosenessCard(
 
             // Clear closeness statement & visual milestone track
             Surface(
-                color = PureWhite.copy(alpha = 0.86f),
+                color = PureWhite,
                 shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -229,7 +219,7 @@ fun WeightClosenessCard(
                         }
 
                         Surface(
-                            color = if (kgRemaining <= 0.2) CleanEmerald else InkBlack,
+                            color = if (kgRemaining <= 0.2) BurgundyMain else InkBlack,
                             shape = RoundedCornerShape(12.dp),
                         ) {
                             Text(
@@ -262,13 +252,13 @@ fun WeightClosenessCard(
                             cornerRadius = CornerRadius(barH / 2f, barH / 2f),
                         )
                         drawRoundRect(
-                            color = if (kgRemaining <= 0.2) CleanEmerald else InkBlack,
+                            color = BurgundyMain,
                             topLeft = Offset(startX, cy - barH / 2f),
                             size = Size((markerX - startX).coerceAtLeast(barH), barH),
                             cornerRadius = CornerRadius(barH / 2f, barH / 2f),
                         )
                         drawCircle(
-                            color = CleanEmerald,
+                            color = BurgundyMain,
                             radius = 6.dp.toPx(),
                             center = Offset(endX, cy),
                         )
@@ -304,7 +294,7 @@ fun WeightClosenessCard(
                             text = "Goal: ${formatWeightKg(targetWeightKg)} kg",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = CleanEmerald,
+                            color = BurgundyMain,
                         )
                     }
                 }
@@ -321,7 +311,7 @@ private fun WeightValueTile(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = if (highlight) InkBlack else PureWhite.copy(alpha = 0.88f),
+        color = if (highlight) InkBlack else PureWhite,
         shape = RoundedCornerShape(18.dp),
         modifier = modifier,
     ) {
@@ -364,7 +354,8 @@ fun DailyCalorieBudgetCard(
     )
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = PastelLemon),
+        colors = CardDefaults.cardColors(containerColor = PureWhite),
+        border = BorderStroke(1.5.dp, BurgundyMain),
         shape = RoundedCornerShape(28.dp),
         modifier = modifier,
     ) {
@@ -381,7 +372,7 @@ fun DailyCalorieBudgetCard(
                     Icon(
                         painter = painterResource(id = R.drawable.vec_utensils),
                         contentDescription = null,
-                        tint = InkBlack,
+                        tint = BurgundyMain,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -389,18 +380,18 @@ fun DailyCalorieBudgetCard(
                         text = "TODAY'S CALORIE BUDGET",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = InkBlack.copy(alpha = 0.72f),
+                        color = BurgundyMain,
                     )
                 }
                 Surface(
-                    color = if (isOver) SoftCrimsonBg else PureWhite.copy(alpha = 0.85f),
+                    color = if (isOver) BurgundySoftWash else BurgundyMain,
                     shape = RoundedCornerShape(10.dp),
                 ) {
                     Text(
                         text = if (isOver) "Over by ${-remaining} kcal" else "$remaining kcal needed",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = if (isOver) SoftCrimson else CleanEmerald,
+                        color = if (isOver) BurgundyDeep else PureWhite,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                     )
                 }
@@ -419,7 +410,7 @@ fun DailyCalorieBudgetCard(
                         val arcSize = Size(size.width - pad * 2, size.height - pad * 2)
                         val topLeft = Offset(pad, pad)
                         drawArc(
-                            color = InkBlack.copy(alpha = 0.12f),
+                            color = SoftTrack,
                             startAngle = 130f,
                             sweepAngle = 280f,
                             useCenter = false,
@@ -428,7 +419,7 @@ fun DailyCalorieBudgetCard(
                             style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round),
                         )
                         drawArc(
-                            color = if (isOver) SoftCrimson else InkBlack,
+                            color = if (isOver) BurgundyDeep else BurgundyMain,
                             startAngle = 130f,
                             sweepAngle = animatedSweep.coerceAtLeast(10f),
                             useCenter = false,
@@ -442,7 +433,7 @@ fun DailyCalorieBudgetCard(
                             text = if (isOver) "+${-remaining}" else "$remaining",
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (isOver) SoftCrimson else InkBlack,
+                            color = if (isOver) BurgundyDeep else InkBlack,
                             modifier = Modifier.testTag("remaining_calories_text"),
                         )
                         Text(
@@ -464,7 +455,7 @@ fun DailyCalorieBudgetCard(
                     BudgetRowStat(
                         label = if (isOver) "Over Target" else "Still Needed",
                         value = if (isOver) "${-remaining} kcal" else "$remaining kcal",
-                        accent = if (isOver) SoftCrimson else CleanEmerald,
+                        accent = if (isOver) BurgundyDeep else BurgundyMain,
                     )
                 }
             }
@@ -476,7 +467,7 @@ fun DailyCalorieBudgetCard(
                     WeightGoalMode.MAINTAIN -> "Balanced intake • Maintenance $maintenanceCalories • BMR $bmrCalories"
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = InkBlack.copy(alpha = 0.72f),
+                color = MutedInk,
             )
         }
     }
@@ -489,7 +480,7 @@ private fun BudgetRowStat(
     accent: Color = InkBlack,
 ) {
     Surface(
-        color = PureWhite.copy(alpha = 0.8f),
+        color = SoftStone,
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -729,14 +720,14 @@ fun MacroBreakdownGraphCard(
                     color = InkBlack,
                 )
                 Surface(
-                    color = PastelMint,
+                    color = BurgundyMain,
                     shape = RoundedCornerShape(10.dp),
                 ) {
                     Text(
                         text = "Fiber ${consumedFiber}g",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = InkBlack,
+                        color = PureWhite,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                     )
                 }
@@ -768,7 +759,7 @@ fun MacroBreakdownGraphCard(
                         )
                         start += pSweep
                         drawArc(
-                            color = CleanEmerald,
+                            color = BurgundyMain,
                             startAngle = start,
                             sweepAngle = cSweep.coerceAtLeast(4f),
                             useCenter = false,
@@ -778,7 +769,7 @@ fun MacroBreakdownGraphCard(
                         )
                         start += cSweep
                         drawArc(
-                            color = WarmGold,
+                            color = SubtleInk,
                             startAngle = start,
                             sweepAngle = fSweep.coerceAtLeast(4f),
                             useCenter = false,
@@ -818,13 +809,13 @@ fun MacroBreakdownGraphCard(
                         label = "Carbs",
                         eatenGrams = consumedCarbs,
                         targetGrams = targetCarbs,
-                        accentColor = CleanEmerald,
+                        accentColor = BurgundyMain,
                     )
                     MacroTargetBar(
                         label = "Fats",
                         eatenGrams = consumedFat,
                         targetGrams = targetFat,
-                        accentColor = WarmGold,
+                        accentColor = SubtleInk,
                     )
                 }
             }
@@ -933,7 +924,7 @@ fun WeeklyCalorieBarChartCard(
 
                 // Dashed goal line
                 drawLine(
-                    color = CleanEmerald,
+                    color = BurgundyMain,
                     start = Offset(0f, targetY),
                     end = Offset(size.width, targetY),
                     strokeWidth = 1.6.dp.toPx(),
@@ -951,9 +942,9 @@ fun WeeklyCalorieBarChartCard(
 
                     val barColor = when {
                         cals == 0 -> SoftTrack
-                        cals > dailyTargetCalories * 1.12 -> SoftCrimson
+                        cals > dailyTargetCalories * 1.12 -> BurgundyDeep
                         isToday -> InkBlack
-                        else -> PastelSky
+                        else -> BurgundyMain
                     }
                     drawRoundRect(
                         color = barColor,
@@ -996,11 +987,12 @@ fun LoggedFoodEntryCard(
 ) {
     val mealType = MealType.fromKey(entry.mealType)
     val badgeColor = when (mealType) {
-        MealType.BREAKFAST -> PastelLemon
-        MealType.LUNCH -> PastelMint
-        MealType.DINNER -> PastelPeach
-        MealType.SNACK -> PastelMist
+        MealType.BREAKFAST -> BurgundyMain
+        MealType.LUNCH -> InkBlack
+        MealType.DINNER -> BurgundyDeep
+        MealType.SNACK -> SoftStone
     }
+    val iconTint = if (mealType == MealType.SNACK) InkBlack else PureWhite
 
     Card(
         colors = CardDefaults.cardColors(containerColor = PureWhite),
@@ -1030,7 +1022,7 @@ fun LoggedFoodEntryCard(
                             }
                         ),
                         contentDescription = mealType.label,
-                        tint = InkBlack,
+                        tint = iconTint,
                         modifier = Modifier.size(20.dp),
                     )
                 }

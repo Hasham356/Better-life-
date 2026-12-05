@@ -55,22 +55,17 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.RoadmapPhase
-import com.example.ui.theme.CleanEmerald
-import com.example.ui.theme.FlameRed
+import com.example.ui.theme.BurgundyBright
+import com.example.ui.theme.BurgundyDeep
+import com.example.ui.theme.BurgundyMain
+import com.example.ui.theme.BurgundySoftWash
 import com.example.ui.theme.InkBlack
 import com.example.ui.theme.InkCharcoal
 import com.example.ui.theme.MutedInk
-import com.example.ui.theme.PastelLemon
-import com.example.ui.theme.PastelMint
-import com.example.ui.theme.PastelMist
-import com.example.ui.theme.PastelPeach
-import com.example.ui.theme.PastelSky
 import com.example.ui.theme.PureWhite
-import com.example.ui.theme.SkyNodeBlue
 import com.example.ui.theme.SoftBorder
 import com.example.ui.theme.SoftStone
 import com.example.ui.theme.SoftTrack
-import com.example.ui.theme.WarmGold
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -198,7 +193,7 @@ fun Interactive3DRoadmapStage(
                     pos = Vec3(p.x + side * treeOffset, p.y + 0.18f, 0f),
                     kind = 0,
                     size = 0.24f + (i % 3) * 0.05f,
-                    color = if (i % 3 == 0) PastelMint else PastelSky,
+                    color = if (i % 3 == 0) BurgundySoftWash else PureWhite,
                 )
             )
             if (i % 2 == 1) {
@@ -207,16 +202,16 @@ fun Interactive3DRoadmapStage(
                         pos = Vec3(p.x - side * (treeOffset + 0.45f), p.y - 0.1f, 0f),
                         kind = 1,
                         size = 0.38f + (i % 2) * 0.15f,
-                        color = PastelMist,
+                        color = SoftStone,
                     )
                 )
             }
         }
         // Summit mountains framing the finish
         val summit = roadPointAt(1f)
-        list.add(Prop3D(Vec3(summit.x - 1.25f, summit.y + 1.05f, 0f), kind = 1, size = 0.95f, color = PastelMist))
-        list.add(Prop3D(Vec3(summit.x + 1.15f, summit.y + 1.20f, 0f), kind = 1, size = 1.10f, color = PastelPeach))
-        list.add(Prop3D(Vec3(summit.x, summit.y + 1.45f, 0f), kind = 1, size = 1.25f, color = PastelLemon))
+        list.add(Prop3D(Vec3(summit.x - 1.25f, summit.y + 1.05f, 0f), kind = 1, size = 0.95f, color = SoftStone))
+        list.add(Prop3D(Vec3(summit.x + 1.15f, summit.y + 1.20f, 0f), kind = 1, size = 1.10f, color = BurgundySoftWash))
+        list.add(Prop3D(Vec3(summit.x, summit.y + 1.45f, 0f), kind = 1, size = 1.25f, color = PureWhite))
         list
     }
 
@@ -225,7 +220,7 @@ fun Interactive3DRoadmapStage(
             .clip(RoundedCornerShape(30.dp))
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(PastelSky.copy(alpha = 0.55f), SoftStone, PureWhite)
+                    colors = listOf(BurgundySoftWash.copy(alpha = 0.45f), SoftStone, PureWhite)
                 )
             )
             .border(1.5.dp, SoftBorder, RoundedCornerShape(30.dp))
@@ -364,12 +359,12 @@ fun Interactive3DRoadmapStage(
                 val isCurrentSeg = t0 <= playerProgressNorm && t1 >= playerProgressNorm
 
                 val deckColor = when {
-                    isCompletedSeg -> CleanEmerald
+                    isCompletedSeg -> BurgundyMain
                     isCurrentSeg -> InkBlack
-                    else -> InkCharcoal.copy(alpha = 0.82f)
+                    else -> InkCharcoal.copy(alpha = 0.85f)
                 }
                 val wallColor = when {
-                    isCompletedSeg -> CleanEmerald.copy(alpha = 0.65f)
+                    isCompletedSeg -> BurgundyDeep
                     else -> InkBlack
                 }
 
@@ -450,7 +445,7 @@ fun Interactive3DRoadmapStage(
                 drawQueue.add(
                     DepthDrawItem(depth = sp.depth - 0.02f) {
                         val r = (0.045f * sp.scale).coerceIn(3.dp.toPx(), 9.dp.toPx())
-                        drawCircle(color = WarmGold, radius = r * 1.45f, center = Offset(sp.sx, sp.sy), alpha = 0.4f)
+                        drawCircle(color = BurgundyBright, radius = r * 1.45f, center = Offset(sp.sx, sp.sy), alpha = 0.45f)
                         drawCircle(color = PureWhite, radius = r, center = Offset(sp.sx, sp.sy))
                     }
                 )
@@ -578,15 +573,14 @@ fun Interactive3DRoadmapStage(
                 val ry = (rx * cos(pitchRad) * 0.85f).coerceIn(rx * 0.36f, rx * 0.78f)
 
                 val topColor = when {
-                    node.isSelected -> WarmGold
-                    node.isCompleted -> CleanEmerald
-                    node.isCurrent -> PastelPeach
-                    node.isFinal -> PastelLemon
+                    node.isSelected -> BurgundyBright
+                    node.isCompleted -> BurgundyMain
+                    node.isCurrent -> InkBlack
+                    node.isFinal -> BurgundySoftWash
                     else -> PureWhite
                 }
                 val sideColor = when {
-                    node.isCompleted -> CleanEmerald.copy(alpha = 0.72f)
-                    node.isSelected -> InkBlack
+                    node.isCompleted || node.isSelected -> BurgundyDeep
                     node.isCurrent -> InkBlack
                     else -> SoftBorder
                 }
@@ -604,7 +598,7 @@ fun Interactive3DRoadmapStage(
                         if (node.isCurrent || node.isSelected) {
                             val haloScale = 1.25f + 0.25f * pulsePhase
                             drawOval(
-                                color = if (node.isSelected) WarmGold else InkBlack.copy(alpha = 0.38f),
+                                color = if (node.isSelected) BurgundyMain else InkBlack.copy(alpha = 0.42f),
                                 topLeft = Offset(topCenter.sx - rx * haloScale, topCenter.sy - ry * haloScale),
                                 size = androidx.compose.ui.geometry.Size(rx * 2f * haloScale, ry * 2f * haloScale),
                                 style = Stroke(width = 2.2.dp.toPx()),
@@ -684,18 +678,18 @@ fun Interactive3DRoadmapStage(
                         size = androidx.compose.ui.geometry.Size(pr * 1.8f, pr * 0.9f),
                     )
                     drawLine(
-                        color = FlameRed,
+                        color = BurgundyMain,
                         start = Offset(playerShadow.sx, playerShadow.sy),
                         end = Offset(playerOrb.sx, playerOrb.sy),
                         strokeWidth = 2.dp.toPx(),
                     )
                     drawCircle(
-                        color = FlameRed.copy(alpha = 0.28f),
+                        color = BurgundyMain.copy(alpha = 0.30f),
                         radius = pr * (1.45f + 0.25f * pulsePhase),
                         center = Offset(playerOrb.sx, playerOrb.sy),
                     )
                     drawCircle(
-                        color = FlameRed,
+                        color = BurgundyMain,
                         radius = pr,
                         center = Offset(playerOrb.sx, playerOrb.sy),
                     )
@@ -747,8 +741,8 @@ fun Interactive3DRoadmapStage(
                         .clip(CircleShape)
                         .background(
                             when {
-                                isSelected -> WarmGold
-                                node.isCompleted -> CleanEmerald
+                                isSelected -> BurgundyBright
+                                node.isCompleted -> BurgundyMain
                                 node.isCurrent -> InkBlack
                                 else -> PureWhite
                             }
@@ -773,8 +767,7 @@ fun Interactive3DRoadmapStage(
                         ),
                         contentDescription = "Checkpoint ${node.phase.phaseNumber}",
                         tint = when {
-                            isSelected -> InkBlack
-                            node.isCompleted || node.isCurrent -> PureWhite
+                            isSelected || node.isCompleted || node.isCurrent -> PureWhite
                             else -> InkBlack
                         },
                         modifier = Modifier.size(19.dp),

@@ -58,16 +58,12 @@ import com.example.data.model.UiState
 import com.example.data.model.UserProfile
 import com.example.ui.components.AnimatedStreakFlame
 import com.example.ui.components.LeaderboardPodiumView
+import com.example.ui.theme.BurgundyMain
+import com.example.ui.theme.BurgundySoftWash
 import com.example.ui.theme.InkBlack
 import com.example.ui.theme.MutedInk
-import com.example.ui.theme.PastelLemon
-import com.example.ui.theme.PastelMint
-import com.example.ui.theme.PastelMist
-import com.example.ui.theme.PastelPeach
-import com.example.ui.theme.PastelSky
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.SoftBorder
-import com.example.ui.theme.SoftCrimson
 import com.example.ui.theme.SoftStone
 import com.example.ui.viewmodel.PurposeDashboardData
 
@@ -124,7 +120,8 @@ fun CommunityScreen(
         // Friendly Community Update Card
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = PastelMist),
+                colors = CardDefaults.cardColors(containerColor = SoftStone),
+                border = BorderStroke(1.2.dp, BurgundyMain.copy(alpha = 0.45f)),
                 shape = RoundedCornerShape(26.dp),
                 modifier = Modifier
                     .widthIn(max = 620.dp)
@@ -143,14 +140,14 @@ fun CommunityScreen(
                             Icon(
                                 painter = painterResource(id = R.drawable.vec_sparkles),
                                 contentDescription = null,
-                                tint = InkBlack,
+                                tint = BurgundyMain,
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "GROUP UPDATE",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = InkBlack.copy(alpha = 0.7f),
+                                color = BurgundyMain,
                             )
                         }
                         IconButton(
@@ -185,7 +182,7 @@ fun CommunityScreen(
                                 Text(
                                     text = "Use note: \"${pulseState.data.accountabilityPrompt}\"",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = InkBlack,
+                                    color = BurgundyMain,
                                 )
                             }
                         }
@@ -193,7 +190,7 @@ fun CommunityScreen(
                             Text(
                                 text = pulseState.message,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = SoftCrimson,
+                                color = BurgundyMain,
                             )
                         }
                         else -> {
@@ -216,7 +213,7 @@ fun CommunityScreen(
         if (cheers.isNotEmpty()) {
             item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = PastelMint),
+                    colors = CardDefaults.cardColors(containerColor = BurgundyMain),
                     shape = RoundedCornerShape(22.dp),
                     modifier = Modifier
                         .widthIn(max = 620.dp)
@@ -230,21 +227,21 @@ fun CommunityScreen(
                             Icon(
                                 painter = painterResource(id = R.drawable.vec_heart),
                                 contentDescription = null,
-                                tint = InkBlack,
+                                tint = PureWhite,
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "CHEERS RECEIVED (${cheers.size})",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = InkBlack,
+                                color = PureWhite,
                             )
                         }
                         cheers.take(3).forEach { cheer ->
                             Text(
                                 text = "${cheer.fromName}: \"${cheer.message}\"",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = InkBlack.copy(alpha = 0.85f),
+                                color = PureWhite.copy(alpha = 0.9f),
                             )
                         }
                     }
@@ -285,7 +282,7 @@ fun CommunityScreen(
                     Text(
                         text = leaderboardState.message,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = SoftCrimson,
+                        color = BurgundyMain,
                     )
                 }
             }
@@ -327,7 +324,7 @@ fun CommunityScreen(
         // Accountability Check-In Composer
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = PastelSky),
+                colors = CardDefaults.cardColors(containerColor = BurgundyMain),
                 shape = RoundedCornerShape(26.dp),
                 modifier = Modifier
                     .widthIn(max = 620.dp)
@@ -340,7 +337,7 @@ fun CommunityScreen(
                     Text(
                         text = "Quick Check-In",
                         style = MaterialTheme.typography.titleLarge,
-                        color = InkBlack,
+                        color = PureWhite,
                     )
                     val quickPrompts = listOf(
                         "Day ${profile.currentDay} done!",
@@ -354,7 +351,7 @@ fun CommunityScreen(
                         quickPrompts.forEach { preset ->
                             Surface(
                                 onClick = { postDraft = preset },
-                                color = PureWhite.copy(alpha = 0.85f),
+                                color = PureWhite,
                                 shape = RoundedCornerShape(12.dp),
                             ) {
                                 Text(
@@ -427,13 +424,17 @@ private fun LeaderboardRowCard(
     modifier: Modifier = Modifier,
 ) {
     val bgColor = when {
-        rank == 1 -> PastelLemon
-        isCurrentUser -> PastelPeach
+        isCurrentUser -> BurgundySoftWash
+        rank == 1 -> PureWhite
         else -> SoftStone
     }
     Card(
         colors = CardDefaults.cardColors(containerColor = bgColor),
-        border = if (isCurrentUser) BorderStroke(1.5.dp, InkBlack) else null,
+        border = when {
+            isCurrentUser -> BorderStroke(1.5.dp, BurgundyMain)
+            rank == 1 -> BorderStroke(1.8.dp, BurgundyMain)
+            else -> BorderStroke(1.dp, SoftBorder)
+        },
         shape = RoundedCornerShape(22.dp),
         modifier = modifier,
     ) {
@@ -447,7 +448,7 @@ private fun LeaderboardRowCard(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(if (rank == 1) InkBlack else PureWhite),
+                    .background(if (rank == 1) BurgundyMain else PureWhite),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
